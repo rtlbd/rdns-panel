@@ -1,7 +1,11 @@
 # rdns-panel
 
 The dashboard of [routedns-rs](https://github.com/rtlbd/routedns-rs) for its
-administrator. It runs on Cloudflare Workers and only reads.
+administrator. It only reads.
+
+This is only a frontend: static files, for example on Cloudflare. The backend is
+routedns-rs itself, and the browser talks to
+[its API](https://github.com/rtlbd/routedns-rs#api) directly.
 
 | Page | Content |
 |---|---|
@@ -9,43 +13,49 @@ administrator. It runs on Cloudflare Workers and only reads.
 | Queries | The last queries and new ones as they come, with filters. Each one says why it got its answer: rule, list, cache or upstream server |
 | Upstreams | Response times, response codes and errors of each upstream server |
 
-```
-Browser -> Cloudflare Access -> Worker (this) -> Cloudflare Tunnel -> routedns-rs
-```
-
-The token of routedns-rs never gets to the browser, and queries aren't stored at
-Cloudflare. The Worker checks the sign-in of Access itself, and answers nobody as
-long as Access isn't configured.
-
 ## Setup
 
-1. Turn on the [API](https://github.com/rtlbd/routedns-rs#api) of routedns-rs, and
-   make its admin listener reachable with a Cloudflare Tunnel. Protect the name of
-   the tunnel in Access as well, with a service token.
-2. Set `routes` in `wrangler.jsonc` to the name of the panel, such as
-   `{ "pattern": "panel.example.com", "custom_domain": true }`.
-3. Add an application for this name in Cloudflare Access, with a policy for
-   yourself only.
-4. Set the secrets with `npx wrangler secret put NAME`:
+1. Deploy the files to Cloudflare with `npm ci && npm run deploy`. Or let
+   Cloudflare build this repository, with the build command `npm run build` and
+   the directory `dist`.
+2. Turn on the API of routedns-rs, and allow the address of the panel:
 
-   | Name | Value |
-   |---|---|
-   | `RDNS_API_URL` | Address of the tunnel, such as `https://dns-api.example.com` |
-   | `RDNS_API_TOKEN` | `token` in `[api]` of routedns-rs |
-   | `ACCESS_TEAM_DOMAIN` | Such as `example.cloudflareaccess.com` |
-   | `ACCESS_AUD` | "Application Audience (AUD) Tag" of the panel in Access |
-   | `ORIGIN_ACCESS_CLIENT_ID`, `ORIGIN_ACCESS_CLIENT_SECRET` | The service token for the tunnel |
+   ```toml
+   [api]
+   token = "${ROUTEDNS_API_TOKEN}"   # openssl rand -hex 32
+   origins = ["https://panel.example.com"]
 
-5. `npm ci && npm run deploy`
+   [listeners.admin]
+   address = "127.0.0.1:8080"
+   protocol = "admin"
+   ```
+
+3. Make the API reachable over HTTPS, for example with a Cloudflare Tunnel. Only
+   let `/api/` through, because the metrics of this listener need no token:
+
+   ```yaml
+   ingress:
+     - hostname: dns-api.example.com
+       path: ^/api/
+       service: http://127.0.0.1:8080
+     - service: http_status:404
+   ```
+
+4. Open the panel, and sign in with `https://dns-api.example.com` and the token.
+
+The browser keeps the token until the tab is closed, or until signing out with
+"Stay signed in on this device". It is only sent to the server that was entered.
+Whoever has the token can see all queries. To make a token useless, change it in
+routedns-rs and restart it.
+
+The files have no secrets. To hide the panel from others as well, put it behind
+Cloudflare Access. Don't do the same with the API: the browser couldn't get
+through.
 
 ## Development
 
 ```sh
 npm ci
-cp .dev.vars.example .dev.vars   # and enter the token of a local routedns-rs
-npm run dev:worker               # the API, on port 8787
-npm run dev                      # the pages, which use it
+npm run dev                # with "http://localhost:5173" in origins
 npm run check && npm test
 ```
-
-`src/worker` is the Worker, `src/app` what runs in the browser.

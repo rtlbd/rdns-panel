@@ -2,9 +2,11 @@ import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { useData, type ServerStatus } from "./api";
 import { duration } from "./format";
+import { Login } from "./login";
 import { Overview } from "./overview";
-import { Choice } from "./parts";
+import { Choice, Logo } from "./parts";
 import { Queries } from "./queries";
+import { signOut, useServer } from "./server";
 import "./style.css";
 import { Upstreams } from "./upstreams";
 
@@ -29,6 +31,12 @@ function storedTheme(): Theme {
 }
 
 function App() {
+  const { server, problem } = useServer();
+  // Nothing of one server should stay for the next.
+  return server ? <Panel key={server.url} address={server.url} /> : <Login problem={problem} />;
+}
+
+function Panel({ address }: { address: string }) {
   const [page = "", search = ""] = useHash().replace(/^#\/?/, "").split("?", 2);
   const [theme, setTheme] = useState(storedTheme);
   const { data: server, error } = useData<ServerStatus>("status", 30);
@@ -55,24 +63,15 @@ function App() {
             <i className={error ? "down" : server ? "up" : ""} />
             {error ? "Not reachable" : server ? `Running for ${duration(server.uptime_seconds)}` : "Connecting"}
           </p>
-          {server && <p className="muted">Version {server.version}</p>}
+          <p className="muted">{new URL(address).host}{server && `, version ${server.version}`}</p>
           <Choice label="Theme" value={theme} options={THEMES} onChange={setTheme} />
+          <button className="plain sign-out" onClick={() => signOut()}>Sign out</button>
         </footer>
       </aside>
       <main>
         {page === "queries" ? <Queries search={search} /> : page === "upstreams" ? <Upstreams /> : <Overview />}
       </main>
     </>
-  );
-}
-
-function Logo() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" className="allowed" />
-      <path d="M8 22V10h7a4 4 0 0 1 0 8H8m7 0 5 4" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="24" cy="22" r="2" fill="#fff" />
-    </svg>
   );
 }
 

@@ -10,6 +10,7 @@
   --wash: rgb(11 11 11 / 0.05);
   --link: #2370cd;
   --raised: #ffffff;
+  --button: #2370cd;
   --allowed: #257de0;
   --blocked: #f47230;
   --rate-limited: #00b894;
@@ -77,6 +78,17 @@ button.plain:focus-visible { outline: 2px solid var(--allowed); outline-offset: 
 .number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .hidden { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 
+.login { width: min(380px, 100% - 32px); margin: 14vh auto auto; display: grid; gap: 16px; padding: 28px; grid-column: 1 / -1; }
+.login .brand { padding: 0; font-size: 18px; }
+.login .problem { margin: 0; }
+.login label { display: grid; gap: 6px; }
+.login .keep { display: flex; align-items: center; gap: 8px; }
+.login input:not([type="checkbox"]) { min-height: 40px; }
+.login input[type="checkbox"] { min-height: 0; width: 16px; height: 16px; accent-color: var(--link); }
+.primary { min-height: 40px; border: 0; background: var(--button); color: #fff; font-weight: 600; }
+.primary:hover { background: var(--button); filter: brightness(1.08); }
+.primary:disabled { opacity: 0.6; cursor: default; }
+
 aside {
   position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 24px;
   padding: 20px 12px; border-right: 1px solid var(--border); background: var(--surface);
@@ -89,6 +101,8 @@ aside nav a:hover { background: var(--wash); text-decoration: none; }
 aside nav a[aria-current] { background: var(--wash); color: var(--ink); font-weight: 600; }
 aside footer { margin-top: auto; display: grid; gap: 6px; padding: 0 8px; font-size: 13px; }
 aside footer .choice { margin-top: 8px; justify-self: start; }
+aside footer p { overflow-wrap: anywhere; }
+button.sign-out { margin-top: 6px; color: var(--link); justify-self: start; }
 .server i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--axis); }
 .server i.up { background: var(--good); }
 .server i.down { background: var(--critical); }
@@ -204,7 +218,9 @@ dd { overflow-wrap: anywhere; }
   aside .brand { padding: 0; }
   aside nav a:first-child { margin-left: -10px; }
   aside footer { position: absolute; top: 12px; right: 16px; margin: 0; padding: 0; }
+  aside footer { text-align: right; }
   aside footer .muted, aside footer .choice { display: none; }
+  button.sign-out { margin: 18px 0 0; justify-self: end; }
   main { padding: 18px 16px 40px; }
   .tiles, .grid { gap: 12px; }
   .tile { padding: 14px 16px; }

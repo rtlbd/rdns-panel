@@ -1,6 +1,7 @@
 // What routedns-rs answers, and hooks to get it.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { get, listen } from "./server";
 
 export type Status = "allowed" | "blocked" | "rate_limited" | "error";
 
@@ -59,17 +60,6 @@ export interface ServerStatus {
   uptime_seconds: number;
   history: number;
   listeners: Endpoint[];
-}
-
-export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/v1/${path}`, { redirect: "manual", signal: signal ?? null });
-  // Cloudflare Access wants the user to sign in again.
-  if (response.type === "opaqueredirect" || response.status === 401) {
-    throw new Error("Your session has ended. Reload the page to sign in again.");
-  }
-  const body = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(body?.error ?? `The server answered with status ${response.status}`);
-  return body as T;
 }
 
 /** Asks again every `seconds`. Keeps the last data while it waits. */
@@ -149,15 +139,18 @@ export function useQueries(filter: string, isLive: boolean) {
       void load();
       return () => abort.abort();
     }
-    const events = new EventSource(`/api/v1/queries/live?${filter}`);
-    // Only then, so that nothing is missed in between. Also after an
-    // interruption.
-    events.onopen = () => void load();
-    events.onerror = () => setError("The live connection was interrupted. Connecting again …");
     // Drawing each one on its own is too much for a busy server.
     let waiting: Query[] = [];
-    events.onmessage = (event) => void waiting.push(JSON.parse(event.data));
-    events.addEventListener("lost", (event) => setLost((sum) => sum + Number((event as MessageEvent).data)));
+    void listen(`queries/live?${filter}`, abort.signal, {
+      // Only then, so that nothing is missed in between. Also after an
+      // interruption.
+      open: () => void load(),
+      event: (type, data) => {
+        if (type === "lost") setLost((sum) => sum + Number(data));
+        else waiting.push(JSON.parse(data));
+      },
+      interrupted: (problem) => setError(message(problem)),
+    });
     const timer = window.setInterval(() => {
       if (waiting.length === 0) return;
       const fresh = waiting.slice(-MAX_LIVE);
@@ -172,7 +165,6 @@ export function useQueries(filter: string, isLive: boolean) {
     }, 400);
     return () => {
       abort.abort();
-      events.close();
       window.clearInterval(timer);
     };
   }, [filter, isLive]);

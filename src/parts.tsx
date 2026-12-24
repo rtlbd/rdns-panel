@@ -50,3 +50,13 @@ export function Choice<T extends string>(props: {
 export function Problem({ error }: { error: string | null }) {
   return error && <p className="problem" role="alert">{error}</p>;
 }
+
+export function Logo() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" className="allowed" />
+      <path d="M8 22V10h7a4 4 0 0 1 0 8H8m7 0 5 4" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="24" cy="22" r="2" fill="#fff" />
+    </svg>
+  );
+}

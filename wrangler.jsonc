@@ -1,14 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rdns-panel",
-  "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "dist",
-    "run_worker_first": ["/api/*"]
-  },
-  // Only through a domain that Cloudflare Access protects.
-  "workers_dev": false,
-  "preview_urls": false
-  // The settings are secrets, see README.md.
+  // Only files. The browser talks to routedns-rs itself.
+  "assets": { "directory": "dist" }
 }
