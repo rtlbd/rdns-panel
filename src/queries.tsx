@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueries, type Query, type Status } from "./api";
 import { clock, count, day, isAddress, ms } from "./format";
 import { Icon } from "./icons";
@@ -84,11 +84,14 @@ export function QueryTable({ queries }: { queries: Query[] }) {
 function Search(props: { value: string; onChange: (value: string) => void }) {
   const [text, setText] = useState(props.value);
   useEffect(() => setText(props.value), [props.value]);
+  const latest = useRef(props.onChange);
+  latest.current = props.onChange;
   useEffect(() => {
     if (text.trim() === props.value) return;
-    const timer = window.setTimeout(() => props.onChange(text.trim()), 400);
+    const timer = window.setTimeout(() => latest.current(text.trim()), 400);
     return () => window.clearTimeout(timer);
-  });
+    // Not whenever it is drawn again, as new queries come all the time.
+  }, [text, props.value]);
   return (
     <input
       type="search"
