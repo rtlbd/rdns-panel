@@ -16,6 +16,7 @@ routedns-rs itself, and the browser talks to
 | IP ban | Banned addresses, for a time or forever |
 | Lists | Names for tenants with a subscription, blocklists and allowlists, and what happens to a name |
 | Server | Version, listeners, certificates, and response times and errors of each upstream server |
+| System | Processor, memory, load, disk and network of the machine, now and over time, and what routedns-rs uses of them |
 | Account | Password, codes of an app (2FA), passkeys, and signing out other devices |
 
 The search at the top, or the keys `/` and Ctrl+K, finds names, addresses, tenants

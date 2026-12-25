@@ -85,7 +85,7 @@ export interface Usage {
 }
 /** The machine that the server runs on. */
 export interface Machine {
-  os: { name: string | null; kernel: string; architecture: string; processor: string; started_at: string };
+  os: { name: string | null; kernel: string; architecture: string; processor: string | null; started_at: string };
   cpu: { cores: number[]; steal: number };
   /** Of 1, 5 and 15 minutes */
   load: [number, number, number];
@@ -95,12 +95,14 @@ export interface Machine {
   disks: (Space & { path: string })[];
   /** `lost` packets came faster than they could be read, in the last hour. */
   network: { connections: number; lost: number };
-  server: { started_at: string; cpu: number; files: number; most_files: number; history: number };
+  server: { started_at: string; cpu: number; files: number; most_files: number | null; history: number };
   now: Usage;
+  from: string;
   to: string;
   first: string | null;
   step_seconds: number;
-  series: (Usage & { time: string })[];
+  /** Nothing is known if the server was off. */
+  series: (Partial<Usage> & { time: string })[];
 }
 export type TenantStatus = "active" | "inactive" | "suspended";
 export interface Tenant {

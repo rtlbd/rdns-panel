@@ -227,8 +227,8 @@ button.line:hover, .row:is(a, button:enabled):hover { background: linear-gradien
 .tops .link { margin-top: -8px; }
 
 /* System */
-.meter { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 7px 0; }
-.meter > span:first-child { min-width: 14px; color: var(--soft); }
+.meter { display: grid; grid-template-columns: fit-content(45%) minmax(40px, 1fr) auto; align-items: center; gap: 4px 12px; padding: 7px 0; }
+.meter > span:first-child { min-width: 14px; overflow-wrap: anywhere; color: var(--soft); }
 .meter b { min-width: 40px; text-align: end; font-size: 14.5px; }
 .track { height: 6px; border-radius: 3px; background: #e9ebef; overflow: hidden; }
 .track i { display: block; height: 100%; border-radius: 3px; background: var(--blue); transition: width 0.4s; }
