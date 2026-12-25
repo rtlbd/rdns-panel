@@ -21,42 +21,48 @@ export function Queries({ search }: { search: string }) {
     window.location.replace(`#/queries?${changed}`);
   };
   const status = (filter.get("status") ?? "") as Status | "";
-  const tenant = filter.get("tenant");
   const text = filter.get("client") ?? filter.get("name") ?? "";
   return (
     <>
       <div className="top">
-        <div>
-          <h1>Query</h1>
-          <small className="soft">{isLive ? "নতুন query নিজে থেকেই আসছে" : "থামানো আছে"}</small>
-        </div>
-        <button className="round" aria-label={isLive ? "থামান" : "আবার চালু করুন"} onClick={() => setLive(!isLive)}>
-          <Icon name={isLive ? "pause" : "play"} />
-        </button>
+        <h1>Query</h1>
+        <span className={isLive ? "live" : "live off"}>{isLive ? "লাইভ" : "থামানো"}</span>
+        <button className="btn" onClick={() => setLive(!isLive)}><Icon name={isLive ? "pause" : "play"} />{isLive ? "থামান" : "চালু করুন"}</button>
       </div>
-      <Search value={text} onChange={(text) => change(isAddress(text) ? { client: text, name: "" } : { name: text, client: "" })} />
-      <Tabs label="কোন query" value={status} options={RESULTS} onChange={(status) => change({ status })} />
-      {tenant && (
-        <button className="btn only" aria-label={`শুধু ${tenant}, বাদ দিন`} onClick={() => change({ tenant: "" })}>শুধু {tenant}<Icon name="close" /></button>
+      <div className="tools">
+        <Search value={text} onChange={(text) => change(isAddress(text) ? { client: text, name: "" } : { name: text, client: "" })} />
+        <Tabs label="কোন query" value={status} options={RESULTS} onChange={(status) => change({ status })} />
+      </div>
+      {["tenant", "type"].some((field) => filter.get(field)) && (
+        <div className="only">
+          {[["tenant", "Tenant"], ["type", "ধরন"]].map(([field, name]) => filter.get(field!) && (
+            <button key={field} className="btn" aria-label={`${name} ${filter.get(field!)}, বাদ দিন`} onClick={() => change({ [field!]: "" })}>
+              <span className="soft">{name}</span>{filter.get(field!)}<Icon name="close" />
+            </button>
+          ))}
+        </div>
       )}
       <Problem error={error} />
       {lost > 0 && <p className="problem">এত দ্রুত আসছে যে {count(lost)}টা query দেখানো যায়নি।</p>}
       {queries && queries.length > 0 && (
-        <ul className="list">
-          {queries.map((query) => (
-            <li key={`${query.id} ${query.time}`}>
-              <button className="row" onClick={() => setOpen(query)}>
-                <span className="text">
-                  <b><Name>{query.name}</Name></b>
-                  <small>{when(query.time)}, {query.tenant ?? query.client}</small>
-                </span>
-                <small className="soft by">{answeredBy(query)}</small>
-                {query.status !== "allowed" && <Pill status={query.status} />}
-                <Icon name="go" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <div className="panel table queries">
+          <div className="head" aria-hidden="true"><span>কখন</span><span>নাম</span><span>ধরন</span><span>কে</span><span>ফল</span><span>কোথা থেকে</span><span>সময়</span></div>
+          <ul>
+            {queries.map((query) => (
+              <li key={`${query.id} ${query.time}`}>
+                <button className="line" onClick={() => setOpen(query)}>
+                  <span className="when">{when(query.time)}</span>
+                  <b className="name"><Name>{query.name}</Name></b>
+                  <span className="type">{query.type}</span>
+                  <span className="who">{query.tenant ?? query.client}</span>
+                  <Pill status={query.status} />
+                  <span className="by">{answeredBy(query)}</span>
+                  <span className="ms">{ms(query.elapsed_ms)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {queries?.length === 0 && (
         <p className="empty">{/^[\d.]+$/.test(text) ? "এমন কিছু নেই। IP হলে পুরোটা লিখুন।" : "এমন কোনো query নেই।"}</p>

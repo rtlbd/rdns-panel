@@ -47,11 +47,11 @@ function Panel({ address }: { address: string }) {
   return (
     <div className="app">
       <header>
-        <div className="logo">rdns-panel</div>
+        <a className="logo" href="#/">rdns-panel</a>
         <a className="host" href="#/servers" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`} aria-current={current("servers")}>
           <i className={error ? "dot bad" : "dot"} /><span>{host}</span>
         </a>
-        <a className="round soft" href="#/account" aria-label="একাউন্ট" aria-current={current("account")}><Icon name="user" /></a>
+        <a className="tool" href="#/account" aria-label="একাউন্ট" aria-current={current("account")}><Icon name="user" /></a>
       </header>
       <main>
         {page === "queries" ? (

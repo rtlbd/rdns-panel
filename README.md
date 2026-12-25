@@ -9,7 +9,7 @@ routedns-rs itself, and the browser talks to
 
 | Page | Content |
 |---|---|
-| Dashboard | Queries over time, for 1 hour up to 1 month, what became of them, what needs attention, most frequent names, clients and lists |
+| Dashboard | Queries, blocked and cached ones, and the time they took, for 1 hour up to 30 days; what needs attention; and where most are, by name, client, tenant, result, type, list, listener and upstream |
 | Query | The last queries and new ones as they come, with filters. Each one says why it got its answer, and its name can be blocked or allowed |
 | Tenant | All tenants with their status, devices and connections. They can be suspended, and devices removed |
 | IP ban | Banned addresses, for a time or forever |

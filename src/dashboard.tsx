@@ -1,65 +1,74 @@
 import { useState } from "react";
 import { useData, type Row, type ServerStatus, type Stats, type Upstream } from "./api";
-import { Traffic } from "./chart";
+import { Chart, type Metric } from "./chart";
 import { count, day, ms, share, short } from "./format";
 import type { IconName } from "./icons";
-import { Bars, Go, Problem, STATUS, Tabs } from "./parts";
+import { Go, Problem, STATUS } from "./parts";
 
+/** With how many hours one of them has. */
 const RANGES = [
-  [1, "1 ঘণ্টা"],
-  [6, "6 ঘণ্টা"],
-  [12, "12 ঘণ্টা"],
-  [24, "24 ঘণ্টা"],
-  [72, "3 দিন"],
-  [168, "7 দিন"],
-  [360, "15 দিন"],
-  [720, "1 মাস"],
+  ["ঘণ্টা", 1, [1, 6, 12, 24]],
+  ["দিন", 24, [3, 7, 15, 30]],
 ] as const;
 
+/** Stays when somebody looks at another page and comes back. */
+let lastHours = 1;
+
 export function Dashboard({ server }: { server: ServerStatus | null }) {
-  const [hours, setHours] = useState(1);
+  const [hours, setHours] = useState(lastHours);
+  const [metric, setMetric] = useState<Metric>("queries");
   const { data: stats, error, isStale } = useData<Stats>(`stats?hours=${hours}&top=10`, hours > 24 ? 60 : 10);
   const { data: upstreams } = useData<{ upstreams: Upstream[] }>("upstreams", 30);
-  if (!stats) return <Problem error={error} />;
-  const { total } = stats;
-  const problems = findProblems(server, stats, upstreams?.upstreams ?? []);
+  const choose = (hours: number) => {
+    lastHours = hours;
+    setHours(hours);
+  };
+  const total = stats?.total;
+  const problems = stats ? findProblems(server, stats, upstreams?.upstreams ?? []) : [];
+  const figures: [Metric, string, string][] = total ? [
+    ["queries", "Query", short(total.queries)],
+    ["blocked", "Block", share(total.blocked, total.queries)],
+    ["cached", "Cache", share(total.cached, total.queries)],
+    ["average_ms", "গড় সময়", ms(total.average_ms)],
+  ] : [];
   return (
     <>
-      <Problem error={error} />
-      <div className="ranges" role="group" aria-label="কত সময়ের হিসাব">
-        {RANGES.map(([value, text]) => (
-          <button key={value} aria-pressed={value === hours} onClick={() => setHours(value)}>{text}</button>
-        ))}
-      </div>
-      <div className={isStale ? "dash stale" : "dash"}>
-        {problems.length > 0 && (
-          <ul className="list whole">{problems.map((problem) => <li key={problem.title}><Go warn {...problem} /></li>)}</ul>
-        )}
-        <div className="card">
-          <Traffic stats={stats} state={error ? "down" : problems.length ? "up" : "fine"} />
-          {stats.first && Date.parse(stats.first) - Date.parse(stats.from) > hours * 36_000 && (
-            <p className="note">হিসাব শুরু {day(stats.first, true)} থেকে</p>
-          )}
+      <div className="top dashtop">
+        <h1>ড্যাশবোর্ড</h1>
+        <div className="ranges">
+          {RANGES.map(([unit, size, numbers]) => (
+            <div key={unit} role="group" aria-label={`শেষ কত ${unit}`}>
+              <span>{unit}</span>
+              {numbers.map((number) => (
+                <button key={number} aria-label={`শেষ ${number} ${unit}`} aria-pressed={number * size === hours} onClick={() => choose(number * size)}>{number}</button>
+              ))}
+            </div>
+          ))}
         </div>
-        <dl className="card figs">
-          <Figure value={short(total.queries)} name="মোট query" />
-          <Figure value={share(total.blocked, total.queries)} name="block হয়েছে" />
-          <Figure value={share(total.cached, total.queries)} name="cache থেকে" />
-          <Figure value={ms(total.average_ms)} name="গড় সময়" />
-        </dl>
-        <Shares stats={stats} />
-        <Most stats={stats} />
       </div>
+      <Problem error={error} />
+      {stats && (
+        <div className={isStale ? "stale" : ""}>
+          {problems.length > 0 && <ul className="warns">{problems.map((problem) => <li key={problem.title}><Go {...problem} /></li>)}</ul>}
+          <section className="panel">
+            <div className="figs" role="group" aria-label="গ্রাফে কী দেখাবে">
+              {figures.map(([one, name, value]) => (
+                <button key={one} aria-pressed={one === metric} onClick={() => setMetric(one)}><span>{name}</span><b>{value}</b></button>
+              ))}
+            </div>
+            <Chart stats={stats} metric={metric} />
+            {stats.first && Date.parse(stats.first) - Date.parse(stats.from) > hours * 36_000 && (
+              <p className="note">হিসাব শুরু {day(stats.first, true)} থেকে</p>
+            )}
+          </section>
+          <div className="tops">
+            {TOPS.map((tables) => <Top key={tables[0]![0]} stats={stats} tables={tables} />)}
+          </div>
+        </div>
+      )}
     </>
   );
 }
-
-const Figure = ({ value, name }: { value: string; name: string }) => (
-  <div>
-    <dt>{name}</dt>
-    <dd>{value}</dd>
-  </div>
-);
 
 /** What somebody should look at. */
 function findProblems(server: ServerStatus | null, { total }: Stats, upstreams: Upstream[]) {
@@ -83,43 +92,52 @@ function findProblems(server: ServerStatus | null, { total }: Stats, upstreams: 
   return problems;
 }
 
-const SHARES = [["status", "ফলাফল"], ["listeners", "পথ"]] as const;
+type Table = keyof Stats["top"] | "status";
+/** What each value is a part of, and the filter for its queries. */
+const TOPS: [Table, string, ("queries" | "blocked")?, string?][][] = [
+  [["names", "নাম", "queries", "name"], ["blocked_names", "Block হওয়া নাম", "blocked", "status=blocked&name"]],
+  [["clients", "Client", "queries", "client"], ["tenants", "Tenant", "queries", "tenant"]],
+  [["status", "ফল", "queries", "status"], ["types", "ধরন", "queries", "type"], ["lists", "List", "blocked"]],
+  [["listeners", "Listener", "queries"], ["upstreams", "Upstream", "queries"]],
+];
+const SHOWN = 6;
 
-/** What became of the queries, and how they came. */
-function Shares({ stats: { total, top } }: { stats: Stats }) {
-  const [kind, setKind] = useState<(typeof SHARES)[number][0]>("status");
-  const results = ([
-    ["allowed", total.queries - total.blocked - total.rate_limited - total.errors],
-    ["blocked", total.blocked],
-    ["rate_limited", total.rate_limited],
-    ["error", total.errors],
-  ] as const).filter(([, count]) => count > 0);
-  const rows = kind === "listeners" ? top.listeners : results.map(([status, count]) => ({ value: STATUS[status], count, average_ms: null }));
-  return (
-    <div className="card">
-      <h2>কোথায় কত</h2>
-      <Tabs label="কীসের ভাগ" value={kind} options={SHARES} onChange={setKind} />
-      <Bars rows={rows} all={total.queries} value={(row) => share(row.count, total.queries)} />
-    </div>
-  );
+function rowsOf(table: Table, { total, top }: Stats): Row[] {
+  if (table !== "status") return top[table];
+  const { queries, blocked, rate_limited, errors } = total;
+  const results = { allowed: queries - blocked - rate_limited - errors, blocked, rate_limited, error: errors };
+  return Object.entries(results).filter(([, count]) => count > 0).map(([value, count]) => ({ value, count, average_ms: null }));
 }
 
-const KINDS = [["names", "নাম"], ["blocked_names", "Block"], ["clients", "Client"], ["lists", "List"]] as const;
-
-function Most({ stats: { top } }: { stats: Stats }) {
-  const [kind, setKind] = useState<(typeof KINDS)[number][0]>("names");
+/** Where most of the queries are, by one thing at a time. */
+function Top({ stats, tables }: { stats: Stats; tables: (typeof TOPS)[number] }) {
+  const [chosen, setChosen] = useState(0);
   const [isOpen, setOpen] = useState(false);
-  const rows = top[kind];
-  const href = ({ value }: Row) => {
-    const field = kind === "clients" ? "client" : "name";
-    return `#/queries?${field}=${encodeURIComponent(value)}${kind === "blocked_names" ? "&status=blocked" : ""}`;
-  };
+  const [table, , whole = "queries", filter] = tables[chosen]!;
+  const rows = rowsOf(table, stats);
+  const most = Math.max(1, ...rows.map((row) => row.count));
   return (
-    <div className={isOpen ? "card whole most open" : "card whole most"}>
-      <h2>সবচেয়ে বেশি</h2>
-      <Tabs label="কীসের তালিকা" value={kind} options={KINDS} onChange={setKind} />
-      <Bars rows={rows} all={rows[0]?.count ?? 1} href={kind === "lists" ? undefined : href} />
-      {rows.length > 5 && <button className="btn" onClick={() => setOpen(!isOpen)}>{isOpen ? "কম দেখুন" : `আরও ${rows.length - 5}টা`}</button>}
-    </div>
+    <section className="panel">
+      <div className="pick" role="group" aria-label="কীসের তালিকা">
+        {tables.map(([one, name], index) => <button key={one} aria-pressed={index === chosen} onClick={() => setChosen(index)}>{name}</button>)}
+      </div>
+      {rows.length === 0 && <p className="empty">এই সময়ে কিছু নেই</p>}
+      <ul className="bars">
+        {rows.slice(0, isOpen ? undefined : SHOWN).map((row) => {
+          const name = table === "status" ? STATUS[row.value as keyof typeof STATUS] : row.value;
+          const content = (
+            <>
+              <i style={{ width: `${(100 * row.count) / most}%` }} />
+              <span title={name}>{name}</span>
+              {table === "upstreams" && <small>{ms(row.average_ms)}</small>}
+              <b>{short(row.count)}</b>
+              <small>{share(row.count, stats.total[whole])}</small>
+            </>
+          );
+          return <li key={row.value}>{filter ? <a href={`#/queries?${filter}=${encodeURIComponent(row.value)}`}>{content}</a> : <div>{content}</div>}</li>;
+        })}
+      </ul>
+      {rows.length > SHOWN && <button className="link" onClick={() => setOpen(!isOpen)}>{isOpen ? "কম দেখুন" : `আরও ${count(rows.length - SHOWN)}টা`}</button>}
+    </section>
   );
 }

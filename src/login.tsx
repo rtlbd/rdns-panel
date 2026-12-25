@@ -20,7 +20,7 @@ export function Login({ problem }: { problem: string | null }) {
   }, []);
   return (
     <section className="login">
-      <div className="card stack">
+      <div className="stack">
         <div>
           <h1>rdns-panel</h1>
           <p className="soft">শুধু এডমিনের জন্য</p>

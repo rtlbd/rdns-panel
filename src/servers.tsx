@@ -15,69 +15,60 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
       <div className="top"><h1>সার্ভার</h1></div>
       <Problem error={error} />
       {server && (
-        <div className="servers">
-          <div className="card">
-            <div className="now">
-              <div>
-                <h2>{host}</h2>
-                <small className="soft">routedns-rs</small>
-              </div>
-              <span className={`pill ${error ? "error" : "ok"}`}>{error ? "সাড়া নেই" : "চালু"}</span>
-            </div>
+        <div className="settings">
+          <section>
+            <h2>{host}</h2>
             <dl className="kv">
+              <div><dt>অবস্থা</dt><dd><span className={`pill ${error ? "error" : "ok"}`}>{error ? "সাড়া নেই" : "চালু"}</span></dd></div>
               <div><dt>চলছে</dt><dd>{duration((Date.now() - Date.parse(server.started_at)) / 1000)}</dd></div>
-              <div><dt>ভার্সন</dt><dd>{server.version}</dd></div>
+              <div><dt>routedns-rs</dt><dd>{server.version}</dd></div>
               <div><dt>খোলা সংযোগ</dt><dd>{count(server.connections)}</dd></div>
-            </dl>
-            {Object.entries(server.certificates ?? {}).map(([file, days]) => (
-              <p key={file} className="cert">
-                <span className={`pill ${days < 14 ? "rate_limited" : "ok"}`}>{days < 0 ? "সার্টিফিকেটের মেয়াদ শেষ" : `সার্টিফিকেট ${days} দিন বাকি`}</span>
-                <small className="soft">{file}</small>
-              </p>
-            ))}
-          </div>
-          <div className="card">
-            <h2>যেখানে query নেয়</h2>
-            <ul className="rows">
-              {server.listeners.map((listener) => (
-                <li key={listener.id} className="row">
-                  <span className="text">
-                    <b>{listener.id}</b>
-                    <small>{listener.address}</small>
-                  </span>
-                  {listener.protocol.toLowerCase() !== listener.id.toLowerCase() && <span className="soft">{listener.protocol.toUpperCase()}</span>}
-                </li>
+              {Object.entries(server.certificates ?? {}).map(([file, days]) => (
+                <div key={file}>
+                  <dt>সার্টিফিকেট <small>{file}</small></dt>
+                  <dd>{days < 14 ? <span className="pill rate_limited">{days < 0 ? "মেয়াদ শেষ" : `${days} দিন বাকি`}</span> : `${days} দিন বাকি`}</dd>
+                </div>
               ))}
-            </ul>
-          </div>
+              <div><dt>যা জমা থাকে</dt><dd>শেষ {count(server.history.queries)}টা query, {server.history.days} দিনের হিসাব</dd></div>
+            </dl>
+          </section>
+          <section>
+            <h2>Listener</h2>
+            <dl className="kv">
+              {server.listeners.map((listener) => (
+                <div key={listener.id}>
+                  <dt>{listener.id}{listener.protocol.toLowerCase() !== listener.id.toLowerCase() && <small>{listener.protocol.toUpperCase()}</small>}</dt>
+                  <dd>{listener.address}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </div>
       )}
       <h2 className="sub">Upstream</h2>
-      <div className="servers">
-        {data?.upstreams.map((upstream) => {
-          const errors = sum(upstream.errors);
-          const isFailing = errors / Math.max(upstream.queries, 1) > 0.01;
-          return (
-            <div key={upstream.id} className="card">
-              <div className="now">
-                <div>
-                  <h2>{upstream.id}</h2>
-                  <small className="soft">{upstream.protocol.toUpperCase()}, {upstream.address}</small>
-                </div>
-                {isFailing && <span className="pill error">ব্যর্থ {share(errors, upstream.queries)}</span>}
-              </div>
-              <dl className="kv">
-                <div><dt>গড়, 1 ঘণ্টা</dt><dd>{ms(recent.get(upstream.id)?.average_ms ?? null)}</dd></div>
-                <div><dt>উত্তর, 1 ঘণ্টা</dt><dd>{count(recent.get(upstream.id)?.count ?? 0)}</dd></div>
-                <div><dt>চালুর পর</dt><dd>{count(upstream.queries)}</dd></div>
-              </dl>
-              {upstream.queries > 0 && <p className="codes"><small className="soft">{list({ ...upstream.responses, ...upstream.errors })}</small></p>}
-            </div>
-          );
-        })}
-      </div>
+      {data && data.upstreams.length > 0 && (
+        <div className="panel table upstreams">
+          <div className="head" aria-hidden="true"><span>নাম</span><span>উত্তর, চালুর পর</span><span>1 ঘণ্টায়</span><span>গড় সময়</span></div>
+          <ul>
+            {data.upstreams.map((upstream) => {
+              const errors = sum(upstream.errors);
+              const last = recent.get(upstream.id);
+              return (
+                <li key={upstream.id} className="line">
+                  <span className="name"><b>{upstream.id}</b><small>{upstream.protocol.toUpperCase()} {upstream.address}</small></span>
+                  <span className="codes">
+                    {errors / Math.max(upstream.queries, 1) > 0.01 && <span className="pill error">ব্যর্থ {share(errors, upstream.queries)}</span>}
+                    {upstream.queries > 0 ? list({ ...upstream.responses, ...upstream.errors }) : "এখনো কোনো query যায়নি"}
+                  </span>
+                  <span className="who">{count(last?.count ?? 0)}<small> 1 ঘণ্টায়</small></span>
+                  <span className="ms">{ms(last?.average_ms ?? null)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
       {data?.upstreams.length === 0 && <p className="empty">কনফিগে কোনো upstream নেই</p>}
-      {server && <p className="note">শেষ {count(server.history.queries)}টা query আর {server.history.days} দিনের হিসাব রাখা হয়।</p>}
     </>
   );
 }

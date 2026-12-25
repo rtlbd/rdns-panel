@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useData, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
 import { ago, count, duration } from "./format";
 import { Icon } from "./icons";
-import { Go, Problem, say, Sheet, Tabs, TENANT, useWork } from "./parts";
+import { Problem, say, Sheet, Tabs, TENANT, useWork } from "./parts";
 import { send } from "./server";
 
 const STATUSES: [TenantStatus | "", string][] = [["", "সব"], ...(Object.entries(TENANT) as [TenantStatus, string][])];
@@ -31,27 +31,32 @@ export function Tenants({ places }: { places: number | null }) {
   return (
     <>
       <div className="top">
-        <div>
-          <h1>Tenant</h1>
-          <small className="soft">{data && `এখন যুক্ত ${count(all.filter((tenant) => tenant.connections > 0).length)}টা`}</small>
-        </div>
-        <button className="round" aria-label="তালিকা আবার আনুন" disabled={work.isBusy} onClick={() => void refresh()}><Icon name="refresh" /></button>
+        <h1>Tenant</h1>
+        {data && <span className="live">এখন যুক্ত {count(all.filter((tenant) => tenant.connections > 0).length)}</span>}
+        <button className="btn" aria-label="তালিকা আবার আনুন" disabled={work.isBusy} onClick={() => void refresh()}><Icon name="refresh" />আবার আনুন</button>
       </div>
       <Problem error={error ?? work.error} />
-      <input className="f" type="search" placeholder="কোড দিয়ে খুঁজুন" aria-label="খুঁজুন" autoCapitalize="off" value={text} onChange={(event) => setText(event.target.value)} />
-      <Tabs label="কোন tenant" value={status} options={STATUSES} counts={counts} onChange={setStatus} />
+      <div className="tools">
+        <input className="f" type="search" placeholder="কোড দিয়ে খুঁজুন" aria-label="খুঁজুন" autoCapitalize="off" value={text} onChange={(event) => setText(event.target.value)} />
+        <Tabs label="কোন tenant" value={status} options={STATUSES} counts={counts} onChange={setStatus} />
+      </div>
       {found.length > 0 && (
-        <ul className="list two">
+        <div className="panel table tenants">
+          <div className="head" aria-hidden="true"><span>কোড</span><span>অবস্থা</span><span>সংযোগ</span><span>ডিভাইস</span></div>
+          <ul>
           {/* Drawing thousands takes too long, and nobody reads them. */}
           {found.slice(0, 200).map((tenant) => (
             <li key={tenant.code}>
-              <Go title={tenant.code} note={tenant.connections ? `${count(tenant.connections)}টা সংযোগ` : "এখন যুক্ত নেই"} onClick={() => setOpen(tenant.code)}>
-                {tenant.status !== "active" && <span className={`pill ${tenant.status}`}>{TENANT[tenant.status]}</span>}
-                {places !== null && places <= 10 && tenant.devices !== null && <Places used={tenant.devices} all={places} />}
-              </Go>
+              <button className="line" onClick={() => setOpen(tenant.code)}>
+                <b className="name">{tenant.code}</b>
+                <span className={`pill ${tenant.status}`}>{TENANT[tenant.status]}</span>
+                <span className="who">{tenant.connections ? `${count(tenant.connections)}টা সংযোগ` : "যুক্ত নেই"}</span>
+                {tenant.devices !== null && <Places used={tenant.devices} all={places} />}
+              </button>
             </li>
           ))}
-        </ul>
+          </ul>
+        </div>
       )}
       {found.length > 200 && <p className="note">আরও {count(found.length - 200)}টা আছে, কোড লিখে খুঁজুন</p>}
       {data && found.length === 0 && <p className="empty">এমন কোনো tenant নেই।</p>}
@@ -60,9 +65,10 @@ export function Tenants({ places }: { places: number | null }) {
   );
 }
 
-const Places = ({ used, all }: { used: number; all: number }) => (
-  <span className="pips" role="img" aria-label={`${all}টা ডিভাইসের মধ্যে ${used}টা`}>
-    {Array.from({ length: all }, (_, index) => <i key={index} className={index < used ? "on" : ""} />)}
+const Places = ({ used, all }: { used: number; all: number | null }) => (
+  <span className="places">
+    {all !== null && all <= 10 && <span className="pips" aria-hidden="true">{Array.from({ length: all }, (_, index) => <i key={index} className={index < used ? "on" : ""} />)}</span>}
+    {count(used)}{all !== null && `/${count(all)}`}
   </span>
 );
 
@@ -92,12 +98,12 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
               <ul className="rows">
                 {devices.map((device) => (
                   <li key={device.id} className="row">
-                    <i className="ico"><Icon name="device" /></i>
+                    <Icon name="device" />
                     <span className="text">
                       <b>{device.ip}</b>
                       <small>{device.expires_in === null ? `${count(device.connections)}টা সংযোগ` : `যুক্ত নেই, ${duration(Math.max(device.expires_in, 60))} পর জায়গা খালি হবে`}</small>
                     </span>
-                    <button className="btn sm" disabled={work.isBusy} aria-label={`${device.ip} সরান`} onClick={() => void change("DELETE", `devices/${encodeURIComponent(device.id)}`, "ডিভাইস সরানো হয়েছে")}>সরান</button>
+                    <button className="btn" disabled={work.isBusy} aria-label={`${device.ip} সরান`} onClick={() => void change("DELETE", `devices/${encodeURIComponent(device.id)}`, "ডিভাইস সরানো হয়েছে")}>সরান</button>
                   </li>
                 ))}
                 {devices.length === 0 && <li className="empty">এখন কোনো ডিভাইস নেই</li>}

@@ -89,23 +89,16 @@ export function Lists() {
   return (
     <>
       <div className="top">
-        <div>
-          <h1>তালিকা</h1>
-          <small className="soft">
-            {isReady && `${count(shown.reduce((sum, list) => sum + (list.enabled ? (size(list) ?? 0) : 0), 0) + own.length)}টা ${kind === "bd" ? "নাম" : "নিয়ম"} চালু`}
-          </small>
-        </div>
+        <h1>তালিকা</h1>
+        <button className="btn" onClick={() => setChecking(true)}><Icon name="search" />নাম যাচাই</button>
         <button className="btn go" onClick={() => setAdding(true)}><Icon name="plus" />নতুন</button>
       </div>
       {tabs}
-      <p className="soft hint"><small>{HINT[kind]}</small></p>
+      <p className="hint">{HINT[kind]}</p>
       <Problem error={lists.error ?? names.error ?? work.error} />
-      <ul className="list">
-        <li><Go icon="search" title="নাম যাচাই" note="কার চলে, কার চলে না, আর কেন" onClick={() => setChecking(true)} /></li>
-      </ul>
       <div className="halves">
-        <section>
-          <h2 className="sub">List</h2>
+        <section className="panel">
+          <h2>List {isReady && <span className="soft">{count(shown.reduce((sum, list) => sum + (list.enabled ? (size(list) ?? 0) : 0), 0))}টা {kind === "bd" ? "নাম" : "নিয়ম"} চালু</span>}</h2>
           {shown.length > 0 ? (
             <ul className="list">
               {shown.map((list) => (
@@ -126,8 +119,8 @@ export function Lists() {
             isReady && lists.data && <p className="empty">কোনো list নেই।</p>
           )}
         </section>
-        <section>
-          <h2 className="sub">একক নাম</h2>
+        <section className="panel">
+          <h2>একক নাম {isReady && <span className="soft">{count(own.length)}টা</span>}</h2>
           {own.length > 0 ? (
             <ul className="list">
               {own.map((one) => (

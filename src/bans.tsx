@@ -25,25 +25,24 @@ export function Bans() {
   return (
     <>
       <div className="top">
-        <div>
-          <h1>IP ban</h1>
-          <small className="soft">{data && `${count(data.bans.length)}টা IP ban আছে`}</small>
-        </div>
-        <button className="btn go" onClick={() => setAdding(true)}><Icon name="plus" />IP ban</button>
+        <h1>IP ban {data && <span className="soft">{count(data.bans.length)}</span>}</h1>
+        <button className="btn go" onClick={() => setAdding(true)}><Icon name="plus" />নতুন ban</button>
       </div>
       <Problem error={error ?? work.error} />
       {data && data.bans.length > 0 && (
-        <ul className="list two">
-          {data.bans.map((one) => (
-            <li key={one.ip} className="row">
-              <span className="text">
-                <b>{one.ip}</b>
-                <small>{one.expires_at ? `${duration(Math.max(rest(one.expires_at), 60))} বাকি` : "স্থায়ী"}{one.reason && `, ${one.reason}`}</small>
-              </span>
-              <button className="btn sm" disabled={work.isBusy} aria-label={`${one.ip} unban করুন`} onClick={() => void unban(one)}>Unban</button>
-            </li>
-          ))}
-        </ul>
+        <div className="panel table bans">
+          <div className="head" aria-hidden="true"><span>IP</span><span>কারণ</span><span>কত দিন</span><span /></div>
+          <ul>
+            {data.bans.map((one) => (
+              <li key={one.ip} className="line">
+                <b className="name">{one.ip}</b>
+                <span className="why">{one.reason}</span>
+                <span className="who">{one.expires_at ? `${duration(Math.max(rest(one.expires_at), 60))} বাকি` : "স্থায়ী"}</span>
+                <button className="btn" disabled={work.isBusy} aria-label={`${one.ip} unban করুন`} onClick={() => void unban(one)}>Unban</button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {data?.bans.length === 0 && <p className="empty">এখন কেউ ban নেই।</p>}
       {isAdding && <Add onClose={() => setAdding(false)} onDone={() => (setAdding(false), reload())} />}
