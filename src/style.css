@@ -37,7 +37,6 @@ header { position: sticky; top: 0; z-index: 2; display: flex; align-items: cente
 .host { display: flex; align-items: center; gap: 7px; min-height: 44px; margin-inline-end: auto; color: var(--soft); font-size: 14.5px; }
 .host::before { content: "/"; margin-inline-start: 9px; color: var(--edge); }
 .host span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-header [aria-current] { color: var(--ink); font-weight: 550; }
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #12a564; }
 .dot.bad { border-radius: 0; background: var(--bad); }
 .tool { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 0; border-radius: 8px; background: none; color: var(--soft); }
@@ -47,7 +46,7 @@ nav {
   padding: 0 4px env(safe-area-inset-bottom); background: #fff; border-top: 1px solid var(--line);
 }
 nav > div { display: contents; }
-nav small, nav > div:last-child { display: none; }
+nav small, nav .more { display: none; }
 nav a { display: grid; align-content: center; justify-items: center; gap: 2px; height: 56px; color: var(--soft); font-size: 12.5px; line-height: 1.2; white-space: nowrap; }
 nav a[aria-current] { color: var(--ink); font-weight: 600; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 10px 0; }
@@ -75,9 +74,8 @@ label small { font-weight: 400; }
 .tools + .only { padding-top: 12px; }
 .tabs { display: flex; margin: 0 calc(-1 * var(--side)); padding: 0 calc(var(--side) - 10px); border-bottom: 1px solid var(--line); }
 .tools .tabs { border: 0; }
-.tabs :is(button, a) { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-bottom: -1px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--soft); font-size: 14.5px; white-space: nowrap; }
-.tabs :is([aria-pressed="true"], [aria-current]) { border-color: var(--ink); color: var(--ink); font-weight: 600; }
-.pages { padding-top: 4px; }
+.tabs button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-bottom: -1px; padding: 0 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--soft); font-size: 14.5px; white-space: nowrap; }
+.tabs [aria-pressed="true"] { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 .tabs small { margin-inline-start: 5px; color: var(--soft); font-weight: 400; }
 .only { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--edge); border-radius: 8px; }
@@ -186,6 +184,7 @@ button.line:hover, .row:is(a, button:enabled):hover { background: linear-gradien
 .ranges [aria-pressed="true"] { position: relative; border-color: var(--ink); background: var(--ink); color: #fff; font-weight: 600; }
 .dashtop { display: block; padding-bottom: 14px; }
 .dashtop h1 { display: none; }
+.titled h1 { display: block; padding-bottom: 8px; }
 .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 calc(-1 * var(--side)); border-bottom: 1px solid var(--line); }
 .figs button { display: grid; gap: 1px; padding: 10px 4px 9px 12px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; text-align: start; }
 .figs button + button { border-inline-start: 1px solid var(--line); }
@@ -287,7 +286,7 @@ dialog .problem.below { margin-top: 14px; }
 
 @media (max-width: 359px) {
   .tabs { padding: 0 calc(var(--side) - 7px); }
-  .tabs :is(button, a) { padding: 0 7px; font-size: 14px; }
+  .tabs button { padding: 0 7px; font-size: 14px; }
   .tabs small { display: none; }
   .figs b { font-size: 17px; }
   .figs button { padding-inline-start: 8px; }
@@ -352,22 +351,17 @@ dialog .problem.below { margin-top: 14px; }
   .tops { margin-top: 0; }
   .tops .panel:first-child { border-top: 0; }
 }
-@media (max-width: 999px) {
-  .pages + .top h1, .pages + .top:not(.dashtop) { display: none; }
-  .pages + .dashtop .ranges { margin-inline-start: auto; }
-}
 @media (min-width: 1000px) {
-  .pages { display: none; }
+  nav .menu { display: none; }
   .app { padding-inline-start: 216px; --side: 32px; }
   nav { width: 216px; gap: 18px; padding: 100px 10px 16px; background: var(--faint); }
-  nav > div, nav > div:last-child { display: grid; gap: 1px; }
+  nav > div { display: grid; gap: 1px; }
   nav small { display: block; padding: 0 10px 4px; color: var(--soft); font-size: 13px; }
-  nav a { display: flex; align-items: center; justify-content: start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; font-size: 14.5px; color: #3a3f49; }
+  nav a, nav .more { display: flex; align-items: center; justify-content: start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; font-size: 14.5px; color: #3a3f49; }
   nav a:hover { background: #eceef1; }
   nav a[aria-current] { background: #e4e7eb; }
   nav .i { width: 18px; height: 18px; }
   header { position: fixed; inset: 0 auto auto 0; z-index: 4; width: 216px; display: block; padding: 16px 20px 0; background: none; border: 0; }
-  header .tool { display: none; }
   .logo { display: block; line-height: 1.4; }
   .host { min-height: 28px; }
   .host::before { content: none; }

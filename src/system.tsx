@@ -5,7 +5,7 @@ import { useData, type Machine, type Usage } from "./api";
 import { number, Plot } from "./chart";
 import { bytes, count, duration, share } from "./format";
 import type { IconName } from "./icons";
-import { Pages, Problem, Text } from "./parts";
+import { Problem, Text } from "./parts";
 import { Ranges, useHours } from "./ranges";
 
 type Metric = "cpu" | "memory" | "load" | "network";
@@ -27,8 +27,7 @@ export function System() {
   ] : [];
   return (
     <>
-      <Pages />
-      <div className="top dashtop">
+      <div className="top dashtop titled">
         <h1>System</h1>
         {!isMissing && <Ranges hours={hours} onChange={setHours} />}
       </div>

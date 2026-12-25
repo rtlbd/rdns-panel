@@ -46,15 +46,6 @@ export function Tabs<T extends string>(props: {
   );
 }
 
-/** The two pages about the server, where the menu has no room for them. */
-export const Pages = () => (
-  <div className="tabs pages">
-    {[["system", "System"], ["servers", "সার্ভার"]].map(([path, name]) => (
-      <a key={path} href={`#/${path}`} aria-current={window.location.hash.startsWith(`#/${path}`) ? "page" : undefined}>{name}</a>
-    ))}
-  </div>
-);
-
 export const Text = ({ icon, title, note }: { icon?: IconName | undefined; title: string; note: string }) => (
   <>
     {icon && <Icon name={icon} />}

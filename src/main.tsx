@@ -9,8 +9,8 @@ import { Icon } from "./icons";
 import { Lists } from "./lists";
 import { Login } from "./login";
 import { Queries } from "./queries";
-import { Toast } from "./parts";
-import { useServer } from "./server";
+import { Go, Toast } from "./parts";
+import { signOut, useServer } from "./server";
 import { Servers } from "./servers";
 import "./style.css";
 import { System } from "./system";
@@ -19,9 +19,16 @@ import { Tenants } from "./tenants";
 const GROUPS = [
   ["দেখুন", [["", "home", "ড্যাশবোর্ড"], ["queries", "list", "Query"]]],
   ["নিয়ন্ত্রণ", [["tenants", "users", "Tenant"], ["bans", "wall", "IP ban"], ["lists", "book", "তালিকা"]]],
-  // Smaller screens have these at the top.
   ["সেটআপ", [["system", "chip", "System"], ["servers", "server", "সার্ভার"], ["account", "user", "একাউন্ট"]]],
 ] as const;
+/** Smaller screens have these on a page of their own. */
+const MORE = {
+  lists: "কোন নাম চলবে, কোনটা বন্ধ",
+  system: "CPU, RAM, disk, network",
+  servers: "Listener, upstream, সার্টিফিকেট",
+  account: "পাসওয়ার্ড, 2FA, passkey",
+};
+const note = (path: string) => (MORE as Record<string, string>)[path];
 
 function useHash(): string {
   const subscribe = (changed: () => void) => {
@@ -49,13 +56,14 @@ function Panel({ address }: { address: string }) {
     <div className="app">
       <header>
         <a className="logo" href="#/">rdns-panel</a>
-        <a className="host" href="#/system" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`} aria-current={current("system") ?? current("servers")}>
+        <p className="host" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`}>
           <i className={error ? "dot bad" : "dot"} /><span>{host}</span>
-        </a>
-        <a className="tool" href="#/account" aria-label="একাউন্ট" aria-current={current("account")}><Icon name="user" /></a>
+        </p>
       </header>
       <main>
-        {page === "queries" ? (
+        {page === "menu" ? (
+          <Menu />
+        ) : page === "queries" ? (
           <Queries search={search} />
         ) : page === "tenants" ? (
           <Tenants places={server?.device_lock?.devices ?? null} />
@@ -78,14 +86,27 @@ function Panel({ address }: { address: string }) {
           <div key={title} role="group" aria-label={title}>
             <small>{title}</small>
             {pages.map(([path, icon, name]) => (
-              <a key={path} href={`#/${path}`} aria-current={current(path)}><Icon name={icon} />{name}</a>
+              <a key={path} className={note(path) && "more"} href={`#/${path}`} aria-current={current(path)}><Icon name={icon} />{name}</a>
             ))}
           </div>
         ))}
+        <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />মেনু</a>
       </nav>
       <Toast />
     </div>
   );
 }
+
+const Menu = () => (
+  <>
+    <div className="top"><h1>মেনু</h1></div>
+    <ul className="panel list">
+      {GROUPS.flatMap(([, pages]) => pages.map(([path, icon, name]) => note(path) && (
+        <li key={path}><Go href={`#/${path}`} icon={icon} title={name} note={note(path)!} /></li>
+      )))}
+      <li><button className="row" onClick={() => signOut()}><Icon name="out" /><b className="text">বের হোন</b></button></li>
+    </ul>
+  </>
+);
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
