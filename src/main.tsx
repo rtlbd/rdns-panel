@@ -15,13 +15,11 @@ import { Servers } from "./servers";
 import "./style.css";
 import { Tenants } from "./tenants";
 
-const PAGES = [
-  ["", "home", "ড্যাশবোর্ড"],
-  ["queries", "list", "Query"],
-  ["tenants", "users", "Tenant"],
-  ["bans", "wall", "IP ban"],
-  ["lists", "book", "তালিকা"],
-  ["servers", "server", "সার্ভার"],
+const GROUPS = [
+  ["দেখুন", [["", "home", "ড্যাশবোর্ড"], ["queries", "list", "Query"]]],
+  ["নিয়ন্ত্রণ", [["tenants", "users", "Tenant"], ["bans", "wall", "IP ban"], ["lists", "book", "তালিকা"]]],
+  // Smaller screens have these two at the top.
+  ["সিস্টেম", [["servers", "server", "সার্ভার"], ["account", "user", "একাউন্ট"]]],
 ] as const;
 
 function useHash(): string {
@@ -40,17 +38,20 @@ function App() {
 
 function Panel({ address }: { address: string }) {
   const [page = "", search = ""] = useHash().replace(/^#\/?/, "").split("?", 2);
-  const { data: server } = useData<ServerStatus>("status", 30);
+  const { data: server, error } = useData<ServerStatus>("status", 30);
   const { host } = new URL(address);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [page]);
+  const current = (path: string) => (path === page ? "page" : undefined);
   return (
     <div className="app">
       <header>
         <div className="logo">rdns-panel</div>
-        <span className="host">{host}</span>
-        <a className="round soft" href="#/account" aria-label="একাউন্ট" aria-current={page === "account" ? "page" : undefined}><Icon name="user" /></a>
+        <a className="host" href="#/servers" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`} aria-current={current("servers")}>
+          <i className={error ? "dot bad" : "dot"} /><span>{host}</span>
+        </a>
+        <a className="round soft" href="#/account" aria-label="একাউন্ট" aria-current={current("account")}><Icon name="user" /></a>
       </header>
       <main>
         {page === "queries" ? (
@@ -70,8 +71,13 @@ function Panel({ address }: { address: string }) {
         )}
       </main>
       <nav aria-label="পাতা">
-        {PAGES.map(([path, icon, name]) => (
-          <a key={path} href={`#/${path}`} aria-current={path === page ? "page" : undefined}><Icon name={icon} />{name}</a>
+        {GROUPS.map(([title, pages]) => (
+          <div key={title} role="group" aria-label={title}>
+            <small>{title}</small>
+            {pages.map(([path, icon, name]) => (
+              <a key={path} href={`#/${path}`} aria-current={current(path)}><Icon name={icon} />{name}</a>
+            ))}
+          </div>
         ))}
       </nav>
       <Toast />

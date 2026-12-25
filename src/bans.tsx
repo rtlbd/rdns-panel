@@ -33,7 +33,7 @@ export function Bans() {
       </div>
       <Problem error={error ?? work.error} />
       {data && data.bans.length > 0 && (
-        <ul className="list">
+        <ul className="list two">
           {data.bans.map((one) => (
             <li key={one.ip} className="row">
               <span className="text">

@@ -59,6 +59,7 @@ export function Lists() {
   const [open, setOpen] = useState<string | null>(null);
   const [openName, setOpenName] = useState<string | null>(null);
   const [isAdding, setAdding] = useState(false);
+  const [isChecking, setChecking] = useState(false);
   const work = useWork();
   const reload = () => (lists.reload(), names.reload());
   const isReady = !lists.isStale && !names.isStale;
@@ -99,43 +100,52 @@ export function Lists() {
       {tabs}
       <p className="soft hint"><small>{HINT[kind]}</small></p>
       <Problem error={lists.error ?? names.error ?? work.error} />
-      <h2 className="sub">List</h2>
-      {shown.length > 0 ? (
-        <ul className="list">
-          {shown.map((list) => (
-            <li key={list.id ?? list.name} className={list.enabled ? "with" : "with off"}>
-              <button className="row" disabled={!list.id} onClick={() => setOpen(list.id)}>
-                <span className="text">
-                  <b>{list.name}</b>
-                  <small className={list.error && list.enabled ? "bad" : ""}>{state(list)}</small>
-                </span>
-              </button>
-              {list.id && (
-                <button className="sw" role="switch" aria-checked={list.enabled} aria-label={`${list.name} চালু`} disabled={work.isBusy} onClick={() => void toggle(list)}><i /></button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        isReady && lists.data && <p className="empty">কোনো list নেই।</p>
-      )}
-      <h2 className="sub">একক নাম</h2>
-      {own.length > 0 ? (
-        <ul className="list">
-          {own.map((one) => (
-            <li key={one.name}>
-              <Go
-                title={one.name}
-                note={one.covered_by ? `কাজে লাগছে না, উপরে ${one.covered_by} আছে` : (one.route ?? (one.kind === "block" ? "সবার জন্য বন্ধ" : "সবার জন্য খোলা"))}
-                onClick={() => setOpenName(one.name)}
-              />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        isReady && names.data && <p className="empty">এখনো কোনো নাম যোগ হয়নি।</p>
-      )}
-      <Check />
+      <ul className="list">
+        <li><Go icon="search" title="নাম যাচাই" note="কার চলে, কার চলে না, আর কেন" onClick={() => setChecking(true)} /></li>
+      </ul>
+      <div className="halves">
+        <section>
+          <h2 className="sub">List</h2>
+          {shown.length > 0 ? (
+            <ul className="list">
+              {shown.map((list) => (
+                <li key={list.id ?? list.name} className={list.enabled ? "with" : "with off"}>
+                  <button className="row" disabled={!list.id} onClick={() => setOpen(list.id)}>
+                    <span className="text">
+                      <b>{list.name}</b>
+                      <small className={list.error && list.enabled ? "bad" : ""}>{state(list)}{!list.id && ", কনফিগে লেখা"}</small>
+                    </span>
+                  </button>
+                  {list.id && (
+                    <button className="sw" role="switch" aria-checked={list.enabled} aria-label={`${list.name} চালু`} disabled={work.isBusy} onClick={() => void toggle(list)}><i /></button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            isReady && lists.data && <p className="empty">কোনো list নেই।</p>
+          )}
+        </section>
+        <section>
+          <h2 className="sub">একক নাম</h2>
+          {own.length > 0 ? (
+            <ul className="list">
+              {own.map((one) => (
+                <li key={one.name}>
+                  <Go
+                    title={one.name}
+                    note={one.covered_by ? `কাজে লাগছে না, উপরে ${one.covered_by} আছে` : (one.route ?? (one.kind === "block" ? "সবার জন্য বন্ধ" : "সবার জন্য খোলা"))}
+                    onClick={() => setOpenName(one.name)}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            isReady && names.data && <p className="empty">এখনো কোনো নাম যোগ হয়নি।</p>
+          )}
+        </section>
+      </div>
+      {isChecking && <Check onClose={() => setChecking(false)} />}
       {current && <Details key={current.id} at={at} list={current} routes={routes} onClose={() => setOpen(null)} onChange={reload} />}
       {currentName && <NameDetails at={at} one={currentName} routes={routes} onClose={() => setOpenName(null)} onChange={reload} />}
       {isAdding && <Add kind={kind} routes={routes} onClose={() => setAdding(false)} onDone={() => (setAdding(false), reload())} />}
@@ -282,7 +292,7 @@ function Add({ kind, routes, onClose, onDone }: { kind: Kind; routes: string[]; 
 }
 
 /** What happens to a name, for tenants with and without a subscription. */
-function Check() {
+function Check({ onClose }: { onClose: () => void }) {
   const [checked, setChecked] = useState<Checked | null>(null);
   const { error, isBusy, run } = useWork();
   const check = (event: FormEvent<HTMLFormElement>) => {
@@ -295,28 +305,25 @@ function Check() {
     <div className={works ? "yes" : "no"}><small>{text}</small><b>{works ? "চলে" : "চলে না"}</b></div>
   );
   return (
-    <>
-      <h2 className="sub">নাম যাচাই</h2>
-      <div className="card">
-        <form className="ask" onSubmit={check}>
-          <input className="f" name="name" required aria-label="যে নাম যাচাই করবেন" placeholder="app.mybank.example" autoComplete="off" autoCapitalize="off" inputMode="url" spellCheck={false} />
-          <button className="btn go" disabled={isBusy}>দেখুন</button>
-        </form>
-        <div role="status">
-          <Problem error={error} />
-          {checked && (
-            <>
-              <div className="who">
-                {verdict("সাবস্ক্রিপশন আছে", !checked.blocked)}
-                {verdict("মেয়াদ শেষ", !checked.blocked && !checked.bd)}
-              </div>
-              <p className="why"><b>{checked.name}</b></p>
-              <small className="soft">{why(checked)}</small>
-            </>
-          )}
-        </div>
+    <Sheet title="নাম যাচাই" onClose={onClose}>
+      <form className="ask" onSubmit={check}>
+        <input className="f" name="name" required aria-label="যে নাম যাচাই করবেন" placeholder="app.mybank.example" autoComplete="off" autoCapitalize="off" inputMode="url" spellCheck={false} />
+        <button className="btn go" disabled={isBusy}>দেখুন</button>
+      </form>
+      <div role="status">
+        <Problem error={error} />
+        {checked && (
+          <>
+            <div className="who">
+              {verdict("সাবস্ক্রিপশন আছে", !checked.blocked)}
+              {verdict("মেয়াদ শেষ", !checked.blocked && !checked.bd)}
+            </div>
+            <p className="why"><b>{checked.name}</b></p>
+            <small className="soft">{why(checked)}</small>
+          </>
+        )}
       </div>
-    </>
+    </Sheet>
   );
 }
 

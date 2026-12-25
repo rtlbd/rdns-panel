@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { useQueries, type Query, type Status } from "./api";
 import { clock, count, day, isAddress, ms } from "./format";
 import { Icon } from "./icons";
-import { Pill, Problem, say, Sheet, STATUS, useWork } from "./parts";
+import { Name, Pill, Problem, say, Sheet, STATUS, Tabs, useWork } from "./parts";
 import { send } from "./server";
+
+const RESULTS: [Status | "", string][] = [["", "সব"], ...(Object.entries(STATUS) as [Status, string][])];
 
 export function Queries({ search }: { search: string }) {
   const filter = new URLSearchParams(search);
@@ -18,7 +20,7 @@ export function Queries({ search }: { search: string }) {
     }
     window.location.replace(`#/queries?${changed}`);
   };
-  const status = filter.get("status") ?? "";
+  const status = (filter.get("status") ?? "") as Status | "";
   const tenant = filter.get("tenant");
   const text = filter.get("client") ?? filter.get("name") ?? "";
   return (
@@ -33,13 +35,10 @@ export function Queries({ search }: { search: string }) {
         </button>
       </div>
       <Search value={text} onChange={(text) => change(isAddress(text) ? { client: text, name: "" } : { name: text, client: "" })} />
-      <div className="chips">
-        {tenant && <button aria-pressed onClick={() => change({ tenant: "" })}>{tenant} ✕</button>}
-        <button aria-pressed={!status} onClick={() => change({ status: "" })}>সব</button>
-        {(Object.keys(STATUS) as Status[]).map((value) => (
-          <button key={value} aria-pressed={status === value} onClick={() => change({ status: value })}>{STATUS[value]}</button>
-        ))}
-      </div>
+      <Tabs label="কোন query" value={status} options={RESULTS} onChange={(status) => change({ status })} />
+      {tenant && (
+        <button className="btn only" aria-label={`শুধু ${tenant}, বাদ দিন`} onClick={() => change({ tenant: "" })}>শুধু {tenant}<Icon name="close" /></button>
+      )}
       <Problem error={error} />
       {lost > 0 && <p className="problem">এত দ্রুত আসছে যে {count(lost)}টা query দেখানো যায়নি।</p>}
       {queries && queries.length > 0 && (
@@ -48,7 +47,7 @@ export function Queries({ search }: { search: string }) {
             <li key={`${query.id} ${query.time}`}>
               <button className="row" onClick={() => setOpen(query)}>
                 <span className="text">
-                  <b>{query.name}</b>
+                  <b><Name>{query.name}</Name></b>
                   <small>{when(query.time)}, {query.tenant ?? query.client}</small>
                 </span>
                 <small className="soft by">{answeredBy(query)}</small>
@@ -151,11 +150,13 @@ function Details({ query, onClose }: { query: Query; onClose: () => void }) {
           <code className="lu">{query.answers.map((answer, index) => <span key={index}>{answer}</span>)}</code>
         </>
       )}
-      <div className="acts">
-        <a className="btn" href={link("name", query.name)} onClick={onClose}>এই নামের সব</a>
-        <a className="btn" href={link("client", query.client)} onClick={onClose}>এই client-এর সব</a>
+      <div className="foot">
+        <div className="acts">
+          <a className="btn" href={link("name", query.name)} onClick={onClose}>এই নামের সব</a>
+          <a className="btn" href={link("client", query.client)} onClick={onClose}>এই client-এর সব</a>
+        </div>
+        <Decide query={query} onDone={onClose} />
       </div>
-      <Decide query={query} onDone={onClose} />
     </Sheet>
   );
 }

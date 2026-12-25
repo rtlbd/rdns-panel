@@ -4,7 +4,9 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { Point, Stats } from "./api";
 import { clock, count, day, share } from "./format";
 
-export function Traffic({ stats, isUp }: { stats: Stats; isUp: boolean }) {
+const STATES = { fine: "সব ঠিক আছে", up: "চালু", down: "সাড়া নেই" };
+
+export function Traffic({ stats, state }: { stats: Stats; state: keyof typeof STATES }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [active, setActive] = useState<number | null>(null);
@@ -50,7 +52,7 @@ export function Traffic({ stats, isUp }: { stats: Stats; isUp: boolean }) {
           <span className="soft">প্রতি {unit} query</span>
           <b>{rate < 10 && rate > 0 ? rate.toFixed(1) : count(Math.round(rate))}</b>
         </div>
-        <span className={`pill ${isUp ? "ok" : "error"}`}>{isUp ? "চালু" : "সাড়া নেই"}</span>
+        <span className={`pill ${state === "down" ? "error" : "ok"}`}>{STATES[state]}</span>
       </div>
       <div ref={box} className="chart">
         {width > 0 && (

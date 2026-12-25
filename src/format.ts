@@ -15,7 +15,7 @@ export function share(part: number, all: number): string {
 export function ms(value: number | null): string {
   if (value === null) return "–";
   if (value < 0.1) return "<0.1 ms";
-  return `${value < 10 ? value.toFixed(1) : count(Math.round(value))} ms`;
+  return `${value < 10 ? value.toFixed(1) : count(Math.round(value))}\u00a0ms`;
 }
 
 export const clock = (time: string | number, seconds = false) =>

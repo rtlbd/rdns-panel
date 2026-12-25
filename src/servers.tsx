@@ -15,40 +15,43 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
       <div className="top"><h1>সার্ভার</h1></div>
       <Problem error={error} />
       {server && (
-        <div className="card">
-          <div className="now">
-            <div>
-              <h2>{host}</h2>
-              <small className="soft">routedns-rs</small>
+        <div className="servers">
+          <div className="card">
+            <div className="now">
+              <div>
+                <h2>{host}</h2>
+                <small className="soft">routedns-rs</small>
+              </div>
+              <span className={`pill ${error ? "error" : "ok"}`}>{error ? "সাড়া নেই" : "চালু"}</span>
             </div>
-            <span className={`pill ${error ? "error" : "ok"}`}>{error ? "সাড়া নেই" : "চালু"}</span>
-          </div>
-          <dl className="kv">
-            <div><dt>চলছে</dt><dd>{duration((Date.now() - Date.parse(server.started_at)) / 1000)}</dd></div>
-            <div><dt>ভার্সন</dt><dd>{server.version}</dd></div>
-            <div><dt>খোলা সংযোগ</dt><dd>{count(server.connections)}</dd></div>
-          </dl>
-          {Object.entries(server.certificates ?? {}).map(([file, days]) => (
-            <p key={file} className="cert">
-              <span className={`pill ${days < 14 ? "rate_limited" : "ok"}`}>{days < 0 ? "সার্টিফিকেটের মেয়াদ শেষ" : `সার্টিফিকেট ${days} দিন বাকি`}</span>
-              <small className="soft">{file}</small>
-            </p>
-          ))}
-          <h2 className="sub">যেখানে query নেয়</h2>
-          <ul className="rows">
-            {server.listeners.map((listener) => (
-              <li key={listener.id} className="row">
-                <span className="text">
-                  <b>{listener.id}</b>
-                  <small>{listener.address}</small>
-                </span>
-                <span className="soft">{listener.protocol.toUpperCase()}</span>
-              </li>
+            <dl className="kv">
+              <div><dt>চলছে</dt><dd>{duration((Date.now() - Date.parse(server.started_at)) / 1000)}</dd></div>
+              <div><dt>ভার্সন</dt><dd>{server.version}</dd></div>
+              <div><dt>খোলা সংযোগ</dt><dd>{count(server.connections)}</dd></div>
+            </dl>
+            {Object.entries(server.certificates ?? {}).map(([file, days]) => (
+              <p key={file} className="cert">
+                <span className={`pill ${days < 14 ? "rate_limited" : "ok"}`}>{days < 0 ? "সার্টিফিকেটের মেয়াদ শেষ" : `সার্টিফিকেট ${days} দিন বাকি`}</span>
+                <small className="soft">{file}</small>
+              </p>
             ))}
-          </ul>
+          </div>
+          <div className="card">
+            <h2>যেখানে query নেয়</h2>
+            <ul className="rows">
+              {server.listeners.map((listener) => (
+                <li key={listener.id} className="row">
+                  <span className="text">
+                    <b>{listener.id}</b>
+                    <small>{listener.address}</small>
+                  </span>
+                  {listener.protocol.toLowerCase() !== listener.id.toLowerCase() && <span className="soft">{listener.protocol.toUpperCase()}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
-      {server && <p className="note">শেষ {count(server.history.queries)}টা query আর {server.history.days} দিনের হিসাব রাখা হয়।</p>}
       <h2 className="sub">Upstream</h2>
       <div className="servers">
         {data?.upstreams.map((upstream) => {
@@ -74,6 +77,7 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
         })}
       </div>
       {data?.upstreams.length === 0 && <p className="empty">কনফিগে কোনো upstream নেই</p>}
+      {server && <p className="note">শেষ {count(server.history.queries)}টা query আর {server.history.days} দিনের হিসাব রাখা হয়।</p>}
     </>
   );
 }

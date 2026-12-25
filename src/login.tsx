@@ -104,12 +104,9 @@ function Setup({ url }: { url: string }) {
   return (
     <form className="stack" onSubmit={create}>
       <h2>একাউন্ট বানান</h2>
-      <p className="soft">
-        <small>
-          প্রথমবার setup code থাকে routedns-rs-এর log-এ। পরে নতুন কোড পেতে সার্ভারে <code>routedns-rs --reset-panel config.toml</code> চালান।
-          একাউন্ট আগে থেকে থাকলে সেটা passkey-সহ মুছে নতুনটা বসবে।
-        </small>
-      </p>
+      <p className="soft"><small>প্রথমবার setup code থাকে routedns-rs-এর log-এ। পরে নতুন কোড লাগলে সার্ভারে চালান:</small></p>
+      <code className="lu"><span>routedns-rs</span><span>--reset-panel config.toml</span></code>
+      <p className="soft"><small>একাউন্ট আগে থেকে থাকলে সেটা passkey-সহ মুছে নতুনটা বসবে।</small></p>
       <Problem error={error} />
       <label>
         Setup code

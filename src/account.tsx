@@ -33,39 +33,46 @@ export function Account() {
         <button className="btn card-btn" onClick={() => signOut()}><Icon name="out" />বের হোন</button>
       </div>
       <Problem error={error ?? work.error} />
-      <ul className="list">
-        <li><Go icon="lock" title="পাসওয়ার্ড বদলান" note="বদলালে অন্য সব ডিভাইস বের হয়ে যাবে" onClick={() => setOpen("password")} /></li>
-        <li>
-          <Go icon="device" title="দুই ধাপের লগিন (2FA)" note="পাসওয়ার্ডের সাথে অ্যাপের কোড লাগবে" onClick={() => setOpen("totp")}>
-            <span className={`pill ${data.totp ? "ok" : "off"}`}>{data.totp ? "চালু" : "বন্ধ"}</span>
-          </Go>
-        </li>
-      </ul>
-      <h2 className="sub">Passkey</h2>
-      <ul className="list">
-        {data.passkeys.map((passkey) => (
-          <li key={passkey.id} className="row">
-            <i className="ico"><Icon name="key" /></i>
-            <span className="text">
-              <b>{passkey.name}</b>
-              <small>{passkey.used_at ? `শেষ ব্যবহার ${ago(passkey.used_at)}` : `${day(passkey.created_at)}-এ যোগ, এখনো ব্যবহার হয়নি`}</small>
-              {passkey.host !== window.location.hostname && <small>শুধু {passkey.host}-এ চলে</small>}
-            </span>
-            <button className="btn sm" disabled={work.isBusy} aria-label={`${passkey.name} মুছুন`} onClick={() => void remove(passkey)}>মুছুন</button>
-          </li>
-        ))}
-        {hasPasskeys ? (
-          <li><Go icon="plus" title="নতুন passkey" note="আঙুলের ছাপ, মুখ বা PIN দিয়ে ঢুকুন, পাসওয়ার্ড ছাড়াই" onClick={() => setOpen("passkey")} /></li>
-        ) : (
-          <li className="empty">এই ব্রাউজারে passkey চলে না</li>
-        )}
-      </ul>
-      <h2 className="sub">লগিন করা ডিভাইস</h2>
-      <div className="card between">
-        <p>{others > 0 ? `এটা ছাড়া আরও ${count(others)}টা` : "শুধু এটাই"}</p>
-        {others > 0 && (
-          <button className="btn" disabled={work.isBusy} onClick={async () => (await work.run(() => send("DELETE", "account/sessions"))) && done("অন্য সব ডিভাইস বের হয়ে গেছে")}>বাকিগুলো বের করুন</button>
-        )}
+      <div className="halves">
+        <section>
+          <h2 className="sub">লগিন</h2>
+          <ul className="list">
+            <li><Go icon="lock" title="পাসওয়ার্ড বদলান" note="বদলালে অন্য সব ডিভাইস বের হয়ে যাবে" onClick={() => setOpen("password")} /></li>
+            <li>
+              <Go icon="device" title="দুই ধাপের লগিন (2FA)" note="পাসওয়ার্ডের সাথে অ্যাপের কোড লাগবে" onClick={() => setOpen("totp")}>
+                <span className={`pill ${data.totp ? "ok" : "off"}`}>{data.totp ? "চালু" : "বন্ধ"}</span>
+              </Go>
+            </li>
+          </ul>
+          <h2 className="sub">লগিন করা ডিভাইস</h2>
+          <div className="card between">
+            <p>{others > 0 ? `এটা ছাড়া আরও ${count(others)}টা` : "শুধু এটাই"}</p>
+            {others > 0 && (
+              <button className="btn" disabled={work.isBusy} onClick={async () => (await work.run(() => send("DELETE", "account/sessions"))) && done("অন্য সব ডিভাইস বের হয়ে গেছে")}>বাকিগুলো বের করুন</button>
+            )}
+          </div>
+        </section>
+        <section>
+          <h2 className="sub">Passkey</h2>
+          <ul className="list">
+            {data.passkeys.map((passkey) => (
+              <li key={passkey.id} className="row">
+                <i className="ico"><Icon name="key" /></i>
+                <span className="text">
+                  <b>{passkey.name}</b>
+                  <small>{passkey.used_at ? `শেষ ব্যবহার ${ago(passkey.used_at)}` : `${day(passkey.created_at)}-এ যোগ, এখনো ব্যবহার হয়নি`}</small>
+                  {passkey.host !== window.location.hostname && <small>শুধু {passkey.host}-এ চলে</small>}
+                </span>
+                <button className="btn sm" disabled={work.isBusy} aria-label={`${passkey.name} মুছুন`} onClick={() => void remove(passkey)}>মুছুন</button>
+              </li>
+            ))}
+            {hasPasskeys ? (
+              <li><Go icon="plus" title="নতুন passkey" note="আঙুলের ছাপ, মুখ বা PIN দিয়ে ঢুকুন, পাসওয়ার্ড ছাড়াই" onClick={() => setOpen("passkey")} /></li>
+            ) : (
+              <li className="empty">এই ব্রাউজারে passkey চলে না</li>
+            )}
+          </ul>
+        </section>
       </div>
       {open === "password" && <Password name={data.name} onClose={() => setOpen(null)} onDone={done} />}
       {open === "totp" && <Totp account={data} onClose={() => setOpen(null)} onDone={done} />}

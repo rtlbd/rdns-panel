@@ -2,22 +2,27 @@ import { useState } from "react";
 import { useData, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
 import { ago, count, duration } from "./format";
 import { Icon } from "./icons";
-import { Go, Problem, say, Sheet, TENANT, useWork } from "./parts";
+import { Go, Problem, say, Sheet, Tabs, TENANT, useWork } from "./parts";
 import { send } from "./server";
 
-const STATUSES = Object.keys(TENANT) as TenantStatus[];
+const STATUSES: [TenantStatus | "", string][] = [["", "সব"], ...(Object.entries(TENANT) as [TenantStatus, string][])];
 
 /** `places` is how many devices each tenant can have. */
 export function Tenants({ places }: { places: number | null }) {
   const { data, error, isMissing, reload } = useData<{ tenants: Row[] }>("tenants", 10);
   const [text, setText] = useState("");
-  const [status, setStatus] = useState<TenantStatus | null>(null);
+  const [status, setStatus] = useState<TenantStatus | "">("");
   const [open, setOpen] = useState<string | null>(null);
   const work = useWork();
   if (isMissing) return <><div className="top"><h1>Tenant</h1></div><p className="empty">এই সার্ভারের কনফিগে [tenants] নেই।</p></>;
   const all = data?.tenants ?? [];
   const wanted = text.trim().toLowerCase();
-  const found = all.filter((tenant) => (!status || tenant.status === status) && tenant.code.includes(wanted));
+  const found = all
+    .filter((tenant) => (!status || tenant.status === status) && tenant.code.includes(wanted))
+    // Those that are here now come first.
+    .sort((a, b) => Number(b.connections > 0) - Number(a.connections > 0));
+  const counts = { "": all.length, active: 0, inactive: 0, suspended: 0 };
+  for (const tenant of all) counts[tenant.status] += 1;
   const refresh = async () => {
     if (!(await work.run(() => send("POST", "tenants/refresh")))) return;
     say("তালিকা আনা হয়েছে");
@@ -28,22 +33,15 @@ export function Tenants({ places }: { places: number | null }) {
       <div className="top">
         <div>
           <h1>Tenant</h1>
-          <small className="soft">{data && `মোট ${count(all.length)}টা`}</small>
+          <small className="soft">{data && `এখন যুক্ত ${count(all.filter((tenant) => tenant.connections > 0).length)}টা`}</small>
         </div>
         <button className="round" aria-label="তালিকা আবার আনুন" disabled={work.isBusy} onClick={() => void refresh()}><Icon name="refresh" /></button>
       </div>
       <Problem error={error ?? work.error} />
       <input className="f" type="search" placeholder="কোড দিয়ে খুঁজুন" aria-label="খুঁজুন" autoCapitalize="off" value={text} onChange={(event) => setText(event.target.value)} />
-      <div className="chips">
-        <button aria-pressed={!status} onClick={() => setStatus(null)}>সব</button>
-        {STATUSES.map((value) => (
-          <button key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>
-            {TENANT[value]} {count(all.filter((tenant) => tenant.status === value).length)}
-          </button>
-        ))}
-      </div>
+      <Tabs label="কোন tenant" value={status} options={STATUSES} counts={counts} onChange={setStatus} />
       {found.length > 0 && (
-        <ul className="list">
+        <ul className="list two">
           {/* Drawing thousands takes too long, and nobody reads them. */}
           {found.slice(0, 200).map((tenant) => (
             <li key={tenant.code}>
@@ -120,33 +118,35 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
               </ul>
             </>
           )}
-          {sure ? (
-            <div role="alert" ref={(element) => element?.scrollIntoView({ block: "end" })}>
-              <p className="why">
-                {sure === "suspend"
-                  ? `এর ${connections.length}টা খোলা সংযোগ এখনই কাটা হবে, আর নতুন করে যুক্ত হতে পারবে না।`
-                  : `${devices.length}টা জায়গা খালি হবে। চালু ডিভাইস নিজে থেকে আবার যুক্ত হবে।`}
-              </p>
+          <div className="foot">
+            {sure ? (
+              <div role="alert" ref={(element) => element?.scrollIntoView({ block: "end" })}>
+                <p className="why">
+                  {sure === "suspend"
+                    ? `এর ${connections.length}টা খোলা সংযোগ এখনই কাটা হবে, আর নতুন করে যুক্ত হতে পারবে না।`
+                    : `${devices.length}টা জায়গা খালি হবে। চালু ডিভাইস নিজে থেকে আবার যুক্ত হবে।`}
+                </p>
+                <div className="acts">
+                  <button className="btn" onClick={() => setSure(null)}>থাক</button>
+                  {sure === "suspend" ? (
+                    <button className="btn sure" onClick={() => void change("POST", "suspend", `${code} suspend হয়েছে`)}>হ্যাঁ, suspend করুন</button>
+                  ) : (
+                    <button className="btn sure" onClick={() => void change("DELETE", "devices", "সব ডিভাইস রিসেট হয়েছে")}>হ্যাঁ, রিসেট করুন</button>
+                  )}
+                </div>
+              </div>
+            ) : (
               <div className="acts">
-                <button className="btn" onClick={() => setSure(null)}>থাক</button>
-                {sure === "suspend" ? (
-                  <button className="btn sure" onClick={() => void change("POST", "suspend", `${code} suspend হয়েছে`)}>হ্যাঁ, suspend করুন</button>
+                <a className="btn" href={`#/queries?tenant=${encodeURIComponent(code)}`}>সব query</a>
+                {devices.length > 0 && <button className="btn" disabled={work.isBusy} onClick={() => setSure("reset")}>সব রিসেট</button>}
+                {data.status === "suspended" ? (
+                  <button className="btn go" disabled={work.isBusy} onClick={() => void change("POST", "unsuspend", `${code} আবার চালু`)}>আবার চালু</button>
                 ) : (
-                  <button className="btn sure" onClick={() => void change("DELETE", "devices", "সব ডিভাইস রিসেট হয়েছে")}>হ্যাঁ, রিসেট করুন</button>
+                  <button className="btn kill" disabled={work.isBusy} onClick={() => setSure("suspend")}>Suspend</button>
                 )}
               </div>
-            </div>
-          ) : (
-            <div className="acts">
-              <a className="btn" href={`#/queries?tenant=${encodeURIComponent(code)}`}>সব query</a>
-              {devices.length > 0 && <button className="btn" disabled={work.isBusy} onClick={() => setSure("reset")}>সব রিসেট</button>}
-              {data.status === "suspended" ? (
-                <button className="btn go" disabled={work.isBusy} onClick={() => void change("POST", "unsuspend", `${code} আবার চালু`)}>আবার চালু</button>
-              ) : (
-                <button className="btn kill" disabled={work.isBusy} onClick={() => setSure("suspend")}>Suspend</button>
-              )}
-            </div>
-          )}
+            )}
+          </div>
         </>
       )}
     </Sheet>
