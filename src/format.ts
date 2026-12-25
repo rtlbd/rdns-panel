@@ -50,3 +50,10 @@ export function isAddress(text: string): boolean {
   if (text.includes(":")) return /^[0-9a-f:.]+$/i.test(text) && text.split(":").length > 2;
   return /^(\d{1,3}\.){3}\d{1,3}$/.test(text) && text.split(".").every((part) => Number(part) < 256);
 }
+
+/** Of memory and disks. */
+export function bytes(value: number): string {
+  const power = value < 1024 ? 0 : Math.min(Math.floor(Math.log2(value) / 10), 4);
+  const size = value / 1024 ** power;
+  return `${size.toFixed(size < 10 && power > 0 ? 1 : 0)}\u00a0${["B", "KB", "MB", "GB", "TB"][power]}`;
+}

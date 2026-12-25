@@ -13,13 +13,14 @@ import { Toast } from "./parts";
 import { useServer } from "./server";
 import { Servers } from "./servers";
 import "./style.css";
+import { System } from "./system";
 import { Tenants } from "./tenants";
 
 const GROUPS = [
   ["দেখুন", [["", "home", "ড্যাশবোর্ড"], ["queries", "list", "Query"]]],
   ["নিয়ন্ত্রণ", [["tenants", "users", "Tenant"], ["bans", "wall", "IP ban"], ["lists", "book", "তালিকা"]]],
-  // Smaller screens have these two at the top.
-  ["সিস্টেম", [["servers", "server", "সার্ভার"], ["account", "user", "একাউন্ট"]]],
+  // Smaller screens have these at the top.
+  ["সেটআপ", [["system", "chip", "System"], ["servers", "server", "সার্ভার"], ["account", "user", "একাউন্ট"]]],
 ] as const;
 
 function useHash(): string {
@@ -48,7 +49,7 @@ function Panel({ address }: { address: string }) {
     <div className="app">
       <header>
         <a className="logo" href="#/">rdns-panel</a>
-        <a className="host" href="#/servers" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`} aria-current={current("servers")}>
+        <a className="host" href="#/system" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`} aria-current={current("system") ?? current("servers")}>
           <i className={error ? "dot bad" : "dot"} /><span>{host}</span>
         </a>
         <a className="tool" href="#/account" aria-label="একাউন্ট" aria-current={current("account")}><Icon name="user" /></a>
@@ -64,6 +65,8 @@ function Panel({ address }: { address: string }) {
           <Lists />
         ) : page === "account" ? (
           <Account />
+        ) : page === "system" ? (
+          <System />
         ) : page === "servers" ? (
           <Servers server={server} host={host} />
         ) : (

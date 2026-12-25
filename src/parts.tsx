@@ -46,6 +46,25 @@ export function Tabs<T extends string>(props: {
   );
 }
 
+/** The two pages about the server, where the menu has no room for them. */
+export const Pages = () => (
+  <div className="tabs pages">
+    {[["system", "System"], ["servers", "সার্ভার"]].map(([path, name]) => (
+      <a key={path} href={`#/${path}`} aria-current={window.location.hash.startsWith(`#/${path}`) ? "page" : undefined}>{name}</a>
+    ))}
+  </div>
+);
+
+export const Text = ({ icon, title, note }: { icon?: IconName | undefined; title: string; note: string }) => (
+  <>
+    {icon && <Icon name={icon} />}
+    <span className="text">
+      <b><Name>{title}</Name></b>
+      <small>{note}</small>
+    </span>
+  </>
+);
+
 /** A line that leads to something. */
 export function Go(props: {
   href?: string;
@@ -57,11 +76,7 @@ export function Go(props: {
 }) {
   const content = (
     <>
-      {props.icon && <Icon name={props.icon} />}
-      <span className="text">
-        <b><Name>{props.title}</Name></b>
-        <small>{props.note}</small>
-      </span>
+      <Text icon={props.icon} title={props.title} note={props.note} />
       {props.children}
       <Icon name="go" />
     </>

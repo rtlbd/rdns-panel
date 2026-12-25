@@ -1,6 +1,6 @@
 import { useData, type ServerStatus, type Stats, type Upstream } from "./api";
 import { count, duration, ms, share } from "./format";
-import { Problem } from "./parts";
+import { Pages, Problem } from "./parts";
 
 const sum = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0);
 const list = (values: Record<string, number>) =>
@@ -12,6 +12,7 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
   const recent = new Map(stats?.top.upstreams.map((row) => [row.value, row]));
   return (
     <>
+      <Pages />
       <div className="top"><h1>সার্ভার</h1></div>
       <Problem error={error} />
       {server && (

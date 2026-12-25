@@ -68,6 +68,40 @@ export interface ServerStatus {
   /** The days that are left, by file */
   certificates: Record<string, number> | null;
 }
+interface Space {
+  used: number;
+  total: number;
+}
+export interface Usage {
+  /** In percent of all cores */
+  cpu: number;
+  /** In percent */
+  memory: number;
+  /** Of the last minute */
+  load: number;
+  /** Bytes per second */
+  received: number;
+  sent: number;
+}
+/** The machine that the server runs on. */
+export interface Machine {
+  os: { name: string | null; kernel: string; architecture: string; processor: string; started_at: string };
+  cpu: { cores: number[]; steal: number };
+  /** Of 1, 5 and 15 minutes */
+  load: [number, number, number];
+  /** In bytes. `cache` is given to programs when they need it. */
+  memory: { total: number; server: number; others: number; cache: number };
+  swap: Space;
+  disks: (Space & { path: string })[];
+  /** `lost` packets came faster than they could be read, in the last hour. */
+  network: { connections: number; lost: number };
+  server: { started_at: string; cpu: number; files: number; most_files: number; history: number };
+  now: Usage;
+  to: string;
+  first: string | null;
+  step_seconds: number;
+  series: (Usage & { time: string })[];
+}
 export type TenantStatus = "active" | "inactive" | "suspended";
 export interface Tenant {
   code: string;

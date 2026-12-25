@@ -1,28 +1,16 @@
 import { useState } from "react";
 import { useData, type Row, type ServerStatus, type Stats, type Upstream } from "./api";
-import { Chart, type Metric } from "./chart";
 import { count, day, ms, share, short } from "./format";
 import type { IconName } from "./icons";
 import { Go, Problem, STATUS } from "./parts";
-
-/** With how many hours one of them has. */
-const RANGES = [
-  ["ঘণ্টা", 1, [1, 6, 12, 24]],
-  ["দিন", 24, [3, 7, 15, 30]],
-] as const;
-
-/** Stays when somebody looks at another page and comes back. */
-let lastHours = 1;
+import { Ranges, useHours } from "./ranges";
+import { Traffic, type Metric } from "./traffic";
 
 export function Dashboard({ server }: { server: ServerStatus | null }) {
-  const [hours, setHours] = useState(lastHours);
+  const [hours, setHours] = useHours();
   const [metric, setMetric] = useState<Metric>("queries");
   const { data: stats, error, isStale } = useData<Stats>(`stats?hours=${hours}&top=10`, hours > 24 ? 60 : 10);
   const { data: upstreams } = useData<{ upstreams: Upstream[] }>("upstreams", 30);
-  const choose = (hours: number) => {
-    lastHours = hours;
-    setHours(hours);
-  };
   const total = stats?.total;
   const problems = stats ? findProblems(server, stats, upstreams?.upstreams ?? []) : [];
   const figures: [Metric, string, string][] = total ? [
@@ -35,16 +23,7 @@ export function Dashboard({ server }: { server: ServerStatus | null }) {
     <>
       <div className="top dashtop">
         <h1>ড্যাশবোর্ড</h1>
-        <div className="ranges">
-          {RANGES.map(([unit, size, numbers]) => (
-            <div key={unit} role="group" aria-label={`শেষ কত ${unit}`}>
-              <span>{unit}</span>
-              {numbers.map((number) => (
-                <button key={number} aria-label={`শেষ ${number} ${unit}`} aria-pressed={number * size === hours} onClick={() => choose(number * size)}>{number}</button>
-              ))}
-            </div>
-          ))}
-        </div>
+        <Ranges hours={hours} onChange={setHours} />
       </div>
       <Problem error={error} />
       {stats && (
@@ -56,7 +35,7 @@ export function Dashboard({ server }: { server: ServerStatus | null }) {
                 <button key={one} aria-pressed={one === metric} onClick={() => setMetric(one)}><span>{name}</span><b>{value}</b></button>
               ))}
             </div>
-            <Chart stats={stats} metric={metric} />
+            <Traffic stats={stats} metric={metric} />
             {stats.first && Date.parse(stats.first) - Date.parse(stats.from) > hours * 36_000 && (
               <p className="note">হিসাব শুরু {day(stats.first, true)} থেকে</p>
             )}
