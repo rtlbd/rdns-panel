@@ -67,7 +67,7 @@ export function Proxy() {
               onChange={setTab}
             />
           </div>
-          {shown.length === 0 && <p className="empty">{wanted ? "এমন কিছু নেই।" : tab === "refused" ? "Pass ছাড়া কেউ আসেনি।" : tab === "passes" ? "এখন কারও pass নেই।" : "হাতে কাউকে pass দেওয়া নেই।"}</p>}
+          {shown.length === 0 && <p className="empty">{wanted ? "এমন কিছু নেই।" : tab === "refused" ? (isLog ? "Pass ছাড়া কেউ আসেনি।" : "এখনো কেউ আটকায়নি।") : tab === "passes" ? "এখন কারও pass নেই।" : "হাতে কাউকে pass দেওয়া নেই।"}</p>}
           {shown.length > 0 && tab === "refused" && (
             <div className="panel table refused">
               <div className="head" aria-hidden="true"><span>IP</span><span>কেন</span><span>শেষ সাইট</span><span>কতবার</span><span>শেষবার</span><span /></div>

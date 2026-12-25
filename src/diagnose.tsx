@@ -1,7 +1,7 @@
 // Why something doesn't work for a tenant, step by step from the subscription to the proxy.
 
 import { useState, type FormEvent } from "react";
-import { useData, type Ban, type Diagnosis, type Tenant } from "./api";
+import { useData, type Ban, type Diagnosis, type ServerStatus, type Tenant } from "./api";
 import { unban } from "./bans";
 import { ago, count, date } from "./format";
 import { Icon } from "./icons";
@@ -24,6 +24,9 @@ export function Diagnose({ search }: { search: string }) {
   const asked = new URLSearchParams(search);
   const [code, ip] = [asked.get("code") ?? "", asked.get("ip") ?? ""];
   const { data, error, isStale, reload } = useData<Diagnosis>(code ? `tenants/${encodeURIComponent(code)}/diagnose${ip && `?ip=${encodeURIComponent(ip)}`}` : null, 15);
+  const { data: server } = useData<ServerStatus>("status", 300);
+  // A server that only has the proxy knows nothing about devices.
+  const hasDns = !server || server.listeners.some(({ protocol }) => ["dot", "doh", "doq"].includes(protocol));
   const { data: tenants } = useData<{ tenants: Tenant[] }>("tenants", 300);
   const [giving, setGiving] = useState<string | null>(null);
   const work = useWork();
@@ -51,7 +54,7 @@ export function Diagnose({ search }: { search: string }) {
     give: (ip: string) => setGiving(ip),
   };
   const isShown = code && data && !isStale && !error;
-  const steps = isShown ? explain(data, ip, actions) : [];
+  const steps = isShown ? explain(data, ip, hasDns, actions) : [];
   const wrong = steps.find((step) => step.isGood === false);
   return (
     <>
@@ -89,7 +92,8 @@ export function Diagnose({ search }: { search: string }) {
               </li>
             ))}
           </ol>
-          {data.passes === null && <p className="note">Proxy অন্য সার্ভারে থাকলে সেখানেও দেখুন।</p>}
+          {data.status !== "unknown" && data.passes === null && <p className="note">Proxy অন্য সার্ভারে থাকলে সেখানেও দেখুন।</p>}
+          {data.status !== "unknown" && !hasDns && <p className="note">ডিভাইস আর DNS-এর অবস্থা DNS সার্ভারে দেখুন।</p>}
         </div>
       )}
       {giving && <GiveSheet ip={giving} onClose={() => setGiving(null)} onDone={() => (setGiving(null), reload())} />}
@@ -104,7 +108,7 @@ interface Actions {
 }
 
 /** The server only looks at the last two steps if nothing before them is wrong. */
-export function explain(data: Diagnosis, ip: string, actions: Actions): Step[] {
+export function explain(data: Diagnosis, ip: string, hasDns: boolean, actions: Actions): Step[] {
   const { status, expires_at, last_seen, last_refused, passes } = data;
   const has = (...ids: string[]) => data.problems.find(({ id }) => ids.includes(id));
   const page = `#/tenants?code=${encodeURIComponent(data.code)}`;
@@ -124,18 +128,20 @@ export function explain(data: Diagnosis, ip: string, actions: Actions): Step[] {
   const banned = has("banned")?.text.split(" ", 1)[0];
   steps.push(banned
     ? wrong(looked, "IP ban করা আছে", banned, { text: "Unban", run: () => actions.unban(banned) })
-    : { title: looked, isGood: true, note: ip ? `${ip} ban নেই` : "তার কোনো IP ban নেই" });
+    : ip || last_seen || last_refused || passes?.length
+      ? { title: looked, isGood: true, note: ip ? `${ip} ban নেই` : "তার শেষ IP ban নেই" }
+      : { title: looked, isGood: null, note: "তার কোনো IP জানা নেই" });
 
   const from = last_refused ? `${last_refused.ip} আটকেছে, ${ago(last_refused.at)}` : "";
   const see = { text: "দেখুন", href: page };
-  steps.push(has("devices") ? wrong("ডিভাইস", "ডিভাইসের সব জায়গা ভরা", from, see)
+  if (hasDns) steps.push(has("devices") ? wrong("ডিভাইস", "ডিভাইসের সব জায়গা ভরা", from, see)
     : has("connections") ? wrong("ডিভাইস", "সংযোগ অনেক বেশি", from, see)
       : { title: "ডিভাইস", isGood: true, note: "1 ঘণ্টায় কোনো ডিভাইস আটকায়নি" });
 
-  const isStopped = steps.some((step) => !step.isGood);
+  const isStopped = steps.some((step) => step.isGood === false);
   if (has("not-seen")) steps.push(wrong(connected, "কোনো ডিভাইস যুক্ত হয়নি", "ফোনে Private DNS ঠিক লেখা আছে কি না দেখুন"));
   else if (last_seen) steps.push({ title: connected, isGood: true, note: `শেষ যুক্ত ${ago(last_seen.at)}, ${last_seen.ip}, ${last_seen.listener}` });
-  else if (isStopped) steps.push({ title: connected, isGood: null, note: first });
+  else if (isStopped && hasDns) steps.push({ title: connected, isGood: null, note: first });
 
   if (!passes) return steps;
   const none = has("no-pass");
