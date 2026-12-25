@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Logo, Problem } from "./parts";
+import { Problem } from "./parts";
 import { lastUrl, signIn } from "./server";
 
 export function Login({ problem }: { problem: string | null }) {
@@ -18,22 +18,27 @@ export function Login({ problem }: { problem: string | null }) {
     }
   };
   return (
-    <form className="card login" onSubmit={submit}>
-      <h1 className="brand"><Logo />RouteDNS</h1>
-      <Problem error={error} />
-      <label>
-        Address of the server
-        <input name="address" required defaultValue={lastUrl()} placeholder="https://dns-api.example.com" autoComplete="url" spellCheck={false} />
-      </label>
-      <label>
-        API token
-        <input name="token" type="password" required autoComplete="current-password" />
-      </label>
-      <label className="keep">
-        <input name="keep" type="checkbox" />
-        Stay signed in on this device
-      </label>
-      <button className="primary" disabled={isBusy}>{isBusy ? "Connecting" : "Sign in"}</button>
-    </form>
+    <section className="login">
+      <form className="card stack" onSubmit={submit}>
+        <div>
+          <h1>rdns-panel</h1>
+          <p className="soft">শুধু এডমিনের জন্য</p>
+        </div>
+        <Problem error={error} />
+        <label>
+          সার্ভারের ঠিকানা
+          <input className="f" name="address" required defaultValue={lastUrl()} placeholder="dns-api.example.com" autoComplete="url" autoCapitalize="off" inputMode="url" spellCheck={false} />
+        </label>
+        <label>
+          API token
+          <input className="f" name="token" type="password" required autoComplete="current-password" />
+        </label>
+        <label className="keep">
+          <input name="keep" type="checkbox" />
+          এই ডিভাইসে মনে রাখুন
+        </label>
+        <button className="btn go" disabled={isBusy}>{isBusy ? "ঢুকছে…" : "ঢুকুন"}</button>
+      </form>
+    </section>
   );
 }

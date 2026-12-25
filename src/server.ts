@@ -74,16 +74,16 @@ export function parseAddress(text: string): string {
   const isLocal = /^(localhost|127\.0\.0\.1)(:|\/|$)/.test(trimmed);
   const full = /^https?:\/\//i.test(trimmed) ? trimmed : `${isLocal ? "http" : "https"}://${trimmed}`;
   const url = URL.canParse(full) ? new URL(full) : null;
-  if (!url?.hostname) throw new Error("This is not an address like https://dns-api.example.com");
+  if (!url?.hostname) throw new Error("ঠিকানাটা ঠিক নয়। এভাবে লিখুন: https://dns-api.example.com");
   if (url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
     // The browser refuses it as well, but doesn't say why.
-    throw new Error("The address has to start with https://, or else others could read the token");
+    throw new Error("ঠিকানা https:// দিয়ে শুরু হতে হবে, নইলে token অন্য কেউ দেখে ফেলতে পারে।");
   }
   return (url.origin + url.pathname).replace(/\/+$/, "");
 }
 
 async function request(path: string, signal?: AbortSignal, to = server): Promise<Response> {
-  if (!to) throw new Error("Not signed in");
+  if (!to) throw new Error("আগে ঢুকতে হবে।");
   const response = await fetch(`${to.url}/api/v1/${path}`, {
     headers: { authorization: `Bearer ${to.token}` },
     cache: "no-store",
@@ -92,23 +92,23 @@ async function request(path: string, signal?: AbortSignal, to = server): Promise
   }).catch((error: unknown) => {
     if (signal?.aborted) throw error;
     throw new Error(
-      `No answer from ${to.url}. Check that it runs, and that "origins" in its [api] settings has ${window.location.origin}`,
+      `${to.url} থেকে উত্তর আসেনি। দেখুন সার্ভার চালু আছে কি না, আর তার [api]-এর origins-এ ${window.location.origin} আছে কি না।`,
     );
   });
   if (response.ok) return response;
   if (response.status === 401) {
-    const why = "The server doesn't accept this token";
+    const why = "এই token দিয়ে ঢোকা যায়নি।";
     if (to === server) signOut(why);
     throw new Error(why);
   }
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  throw new Error(body?.error ?? `The server answered with status ${response.status}`);
+  throw new Error(body?.error ?? `সার্ভার ${response.status} উত্তর দিয়েছে।`);
 }
 
 export async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await request(path, signal);
   if (!response.headers.get("content-type")?.startsWith("application/json")) {
-    throw new Error("The answer is not from routedns-rs. Check the address of the server.");
+    throw new Error("উত্তরটা routedns-rs-এর নয়। ঠিকানাটা মিলিয়ে দেখুন।");
   }
   return (await response.json()) as T;
 }
@@ -145,7 +145,7 @@ export async function listen(
       throw new Error();
     } catch (error) {
       // What browsers say about a broken connection is of no use.
-      const text = "The live connection was interrupted. Connecting again …";
+      const text = "সংযোগ কেটে গেছে। আবার চেষ্টা হচ্ছে…";
       if (!signal.aborted) on.interrupted(isOpen ? new Error(text) : error);
     } finally {
       window.clearTimeout(timer);

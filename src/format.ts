@@ -2,13 +2,13 @@ const whole = new Intl.NumberFormat("en");
 const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 
 export const count = (value: number) => whole.format(value);
-export const short = (value: number) => (value < 10_000 ? whole.format(value) : compact.format(value));
+export const short = (value: number) => (value < 100_000 ? whole.format(value) : compact.format(value));
 
 export function share(part: number, all: number): string {
   if (all === 0) return "–";
   if (part === 0) return "0%";
   const percent = (100 * part) / all;
-  if (percent > 0 && percent < 0.1) return "<0.1%";
+  if (percent < 0.1) return "<0.1%";
   return `${percent.toFixed(percent < 10 ? 1 : 0)}%`;
 }
 
@@ -25,11 +25,20 @@ export const clock = (time: string | number, seconds = false) =>
     ...(seconds && { second: "2-digit" }),
   });
 
-export const day = (time: string) => new Date(time).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-
 export function duration(seconds: number): string {
   const [days, hours, minutes] = [seconds / 86400, (seconds / 3600) % 24, (seconds / 60) % 60].map(Math.floor);
-  if (days) return `${days} d ${hours} h`;
-  if (hours) return `${hours} h ${minutes} min`;
-  return minutes ? `${minutes} min` : "under a minute";
+  if (days) return `${days} দিন`;
+  if (hours) return `${hours} ঘণ্টা`;
+  return minutes ? `${minutes} মিনিট` : "এইমাত্র";
+}
+
+export function ago(time: string): string {
+  const seconds = (Date.now() - Date.parse(time)) / 1000;
+  return seconds < 60 ? "এইমাত্র" : `${duration(seconds)} আগে`;
+}
+
+/** Whether the server can look for this as the address of a client. */
+export function isAddress(text: string): boolean {
+  if (text.includes(":")) return /^[0-9a-f:.]+$/i.test(text) && text.split(":").length > 2;
+  return /^(\d{1,3}\.){3}\d{1,3}$/.test(text) && text.split(".").every((part) => Number(part) < 256);
 }

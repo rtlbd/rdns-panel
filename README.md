@@ -1,7 +1,7 @@
 # rdns-panel
 
 The dashboard of [routedns-rs](https://github.com/rtlbd/routedns-rs) for its
-administrator. It only reads.
+administrator, in Bengali. It only reads.
 
 This is only a frontend: static files, for example on Cloudflare. The backend is
 routedns-rs itself, and the browser talks to
@@ -9,9 +9,10 @@ routedns-rs itself, and the browser talks to
 
 | Page | Content |
 |---|---|
-| Overview | Queries over time, share of blocked and cached ones, most frequent names, clients, lists and upstream servers |
-| Queries | The last queries and new ones as they come, with filters. Each one says why it got its answer: rule, list, cache or upstream server |
-| Upstreams | Response times, response codes and errors of each upstream server |
+| Dashboard | Queries over time, what became of them, what needs attention, most frequent names, clients and lists |
+| Query | The last queries and new ones as they come, with filters. Each one says why it got its answer: rule, list, cache or upstream server |
+| Tenant | The active tenants, and the addresses that they come from |
+| Server | Version and listeners, and response times and errors of each upstream server |
 
 ## Setup
 

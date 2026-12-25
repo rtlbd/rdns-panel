@@ -26,7 +26,8 @@ export interface Stats {
   step_seconds: number;
   total: Counts;
   series: Point[];
-  top: Record<Table, Row[]>;
+  /** Older versions of routedns-rs have no `listeners`. */
+  top: Record<Table, Row[]> & { listeners?: Row[] };
 }
 export interface Query {
   id: number;
