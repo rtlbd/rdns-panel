@@ -179,6 +179,13 @@ const Routes = ({ routes, ...rest }: { routes: string[]; name: string; value: st
 function Details({ at, list, routes, onClose, onChange }: Props & { list: List }) {
   const { error, isBusy, run } = useWork();
   const path = `${at}lists/${list.id}`;
+  const [isNaming, setNaming] = useState(false);
+  const rename = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name")).trim();
+    setNaming(false);
+    if (name !== list.name) void change(() => send("PATCH", path, { name }), "নাম বদলেছে");
+  };
   const change = async (work: () => Promise<unknown>, text: string, isLast = false) => {
     if (!(await run(work))) return;
     say(text);
@@ -187,6 +194,14 @@ function Details({ at, list, routes, onClose, onChange }: Props & { list: List }
   };
   return (
     <Sheet over="List" title={list.name} onClose={onClose}>
+      {isNaming ? (
+        <form className="ask naming" onSubmit={rename}>
+          <input className="f" name="name" defaultValue={list.name} required maxLength={100} autoFocus aria-label="List-এর নতুন নাম" />
+          <button className="btn go">রাখুন</button>
+        </form>
+      ) : (
+        <button className="link" disabled={isBusy} onClick={() => setNaming(true)}>নাম বদলান</button>
+      )}
       <code className="lu">{list.source}</code>
       <dl className="kv">
         <div><dt>{at ? "নাম" : "নিয়ম"}</dt><dd>{count(size(list) ?? 0)}</dd></div>

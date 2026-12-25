@@ -33,6 +33,10 @@ export const day = (time: string | number, isWithTime = false) =>
     ...(isWithTime && { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
   });
 
+/** For what can be years away */
+export const date = (time: string) =>
+  new Date(time).toLocaleDateString("bn-BD-u-nu-latn", { day: "numeric", month: "short", year: "numeric" });
+
 export function duration(seconds: number): string {
   const [days, hours, minutes] = [seconds / 86400, (seconds / 3600) % 24, (seconds / 60) % 60].map(Math.floor);
   if (days) return `${days} দিন`;

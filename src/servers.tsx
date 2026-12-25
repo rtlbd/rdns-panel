@@ -1,5 +1,6 @@
 import { useData, type ServerStatus, type Stats, type Upstream } from "./api";
 import { count, duration, ms, share } from "./format";
+import { Links } from "./links";
 import { Problem } from "./parts";
 
 const sum = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0);
@@ -45,6 +46,7 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
           </section>
         </div>
       )}
+      <Links />
       <h2 className="sub">Upstream</h2>
       {data && data.upstreams.length > 0 && (
         <div className="panel table upstreams">

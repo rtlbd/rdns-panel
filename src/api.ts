@@ -138,6 +138,75 @@ export interface Alerts {
   /** `unused`: nothing was sent since the start. */
   telegram: "ok" | "failing" | "unused" | "off";
 }
+/** Whether the proxy serves an address. `guest`: somebody has allowed it. */
+export type Verdict = "ok" | "guest" | "inactive" | "suspended" | "no-pass";
+export interface Pass {
+  ip: string;
+  tenant: string;
+  verdict: Verdict;
+  connected: boolean;
+  seen_at: string;
+}
+export interface Refused {
+  ip: string;
+  reason: Verdict;
+  tenant: string | null;
+  site: string | null;
+  count: number;
+  last_at: string;
+}
+export interface Guest {
+  ip: string;
+  note: string;
+  since: string;
+  until: string;
+}
+/** `log` serves everyone, and `refused` are those that `enforce` would turn away. */
+export type Mode = "off" | "log" | "enforce";
+export interface Passes {
+  mode: Mode;
+  ttl: number;
+  passes: Pass[];
+  guests: Guest[];
+  refused: Refused[];
+}
+interface Visit {
+  ip: string;
+  listener: string;
+  at: string;
+}
+/** Why something doesn't work for a tenant */
+export interface Diagnosis {
+  code: string;
+  status: TenantStatus | "unknown";
+  expires_at: string | null;
+  problems: { id: string; text: string }[];
+  last_seen: Visit | null;
+  last_refused: (Visit & { reason: string }) | null;
+  /** `null` without a proxy */
+  passes: Pass[] | null;
+  refused: Refused[] | null;
+}
+/** A server that this one asks */
+export interface Outgoing {
+  resolver: string;
+  address: string;
+  encrypted: boolean;
+  has_secret: boolean;
+  works: boolean | null;
+  error: string | null;
+  milliseconds: number | null;
+  checked_at: string | null;
+  worked_at: string | null;
+}
+/** A server that asks this one */
+export interface Incoming {
+  listener: string;
+  ip: string;
+  encrypted: boolean;
+  last_at: string;
+  checked_at: string | null;
+}
 export interface Account {
   name: string;
   totp: boolean;

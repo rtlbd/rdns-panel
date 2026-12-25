@@ -15,8 +15,10 @@ routedns-rs itself, and the browser talks to
 | Alert | What is wrong at the moment and what was before, with a test message to Telegram |
 | Tenant | All tenants with their status, devices and connections. They can be suspended, and devices removed |
 | IP ban | Banned addresses, for a time or forever |
+| Why it doesn't work | What stops a tenant: the subscription, a ban, too many devices, DNS or the proxy, and what helps |
+| Proxy | Who gets through the SNI proxy and who doesn't, passes given by hand, and whether those without one are turned away |
 | Lists | Names for tenants with a subscription, blocklists and allowlists, and what happens to a name |
-| Server | Version, listeners, certificates, and response times and errors of each upstream server |
+| Server | Version, listeners, certificates, and response times and errors of each upstream server, and the links with other servers and their encryption |
 | System | Processor, memory, load, disk and network of the machine, now and over time, and what routedns-rs uses of them |
 | Account | Password, codes of an app (2FA), passkeys, and signing out other devices |
 

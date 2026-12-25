@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useData, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
 import { ago, count, duration } from "./format";
 import { Icon } from "./icons";
-import { Problem, say, Sheet, Tabs, TENANT, useWork } from "./parts";
+import { Go, Problem, say, Sheet, Tabs, TENANT, useWork } from "./parts";
 import { send } from "./server";
 
 const STATUSES: [TenantStatus | "", string][] = [["", "সব"], ...(Object.entries(TENANT) as [TenantStatus, string][])];
@@ -98,6 +98,7 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
       {data && (
         <>
           <span className={`pill ${data.status}`}>{TENANT[data.status]}</span>
+          <div className="why-not"><Go icon="help" href={`#/diagnose?code=${encodeURIComponent(code)}`} title="কেন চলছে না" note="মেয়াদ, ban, ডিভাইস, DNS, proxy" /></div>
           {data.devices && (
             <>
               <h2 className="sub">ডিভাইস <span className="soft">{devices.length}{places !== null && `/${places}`}</span></h2>

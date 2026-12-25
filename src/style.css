@@ -191,6 +191,44 @@ button.line:hover, .row:is(a, button:enabled):hover { background: linear-gradien
 .upstreams .codes { grid-area: codes; display: flex; flex-wrap: wrap; gap: 0 12px; }
 .upstreams .who { grid-area: who; align-self: start; }
 
+.refused .line { grid-template: "name name end" "site site end" "state state end" "often when end" / auto minmax(0, 1fr) auto; column-gap: 10px; }
+.refused .name { grid-area: name; }
+.refused .site { grid-area: site; overflow-wrap: anywhere; }
+.refused .pill { grid-area: state; }
+.refused .often { grid-area: often; }
+.refused .when { grid-area: when; }
+.refused .site:empty { display: none; }
+.refused .btn { grid-area: end; }
+.line > :is(.site, .often) { color: var(--soft); font-size: 14px; }
+.passes .line { grid-template: "name when" "who state" / minmax(0, 1fr) auto; }
+.passes .name { grid-area: name; }
+.passes .who { grid-area: who; }
+.passes .when { grid-area: when; text-align: end; }
+.passes .pill { grid-area: state; justify-self: end; }
+:is(.passes .who, .refused .pill a, .verdict a) { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--edge); }
+
+/* Proxy, and why something doesn't work */
+.mode { display: grid; gap: 8px; padding-bottom: 14px; }
+.asking { display: grid; gap: 12px; padding-bottom: 16px; }
+.verdict { display: grid; gap: 1px; padding: 10px 0 12px; }
+.verdict b { font-size: 18px; line-height: 1.35; font-weight: 600; }
+.steps { list-style: none; margin-block: 0; }
+.steps li { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 9px 0; }
+.steps li + li { border-top: 1px solid var(--line); }
+.steps .text { flex: 1; overflow-wrap: anywhere; }
+.steps small { display: block; color: var(--soft); }
+.steps .good .i { color: var(--ok); }
+.steps .wrong .i { color: var(--bad); }
+.steps .wrong small { color: var(--ink); }
+.steps .skipped { color: var(--soft); }
+.steps .skipped .i { opacity: 0; }
+.group > h2 { padding: 14px 0 6px; font-size: 14px; font-weight: 400; }
+.group:first-of-type > h2 { padding-top: 0; }
+.why-not { margin-top: 10px; border: solid var(--line); border-width: 1px 0; }
+.ask.naming { padding-bottom: 12px; }
+dialog .link { margin-top: -10px; }
+.links .pill { flex: none; }
+
 /* Dashboard */
 .ranges { display: flex; gap: 10px; }
 .ranges > div { flex: 4; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -369,6 +407,14 @@ dialog.find[open] { animation: none; }
   .tenants .line .pill { display: inline-flex; justify-self: start; }
   .bans :is(.line, .head) { grid-template: auto / minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) 84px; }
   .bans .why:empty { display: block; }
+  .refused :is(.line, .head) { grid-template: auto / minmax(0, 1fr) minmax(138px, 1fr) minmax(0, 1.25fr) 48px 96px 88px; }
+  .refused .site:empty { display: block; }
+  .refused .often { text-align: end; }
+  .refused .often small { display: none; }
+  .passes :is(.line, .head) { grid-template: auto / minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 140px; }
+  .passes .pill { justify-self: start; }
+  .mode { grid-template-columns: 340px minmax(0, 1fr); align-items: center; gap: 16px; }
+  .asking { grid-template-columns: 220px 260px auto; justify-content: start; align-items: end; }
   .past :is(.line, .head) { grid-template: auto / minmax(0, 1fr) 150px 90px; }
   .upstreams :is(.line, .head) { grid-template: auto / minmax(0, 1.2fr) minmax(0, 2fr) 110px 84px; }
   .upstreams .who { align-self: center; }
