@@ -1,12 +1,16 @@
 import "@fontsource-variable/anek-bangla";
 import { StrictMode, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
+import { Account } from "./account";
 import { useData, type ServerStatus } from "./api";
+import { Bans } from "./bans";
 import { Dashboard } from "./dashboard";
 import { Icon } from "./icons";
+import { Lists } from "./lists";
 import { Login } from "./login";
 import { Queries } from "./queries";
-import { signOut, useServer } from "./server";
+import { Toast } from "./parts";
+import { useServer } from "./server";
 import { Servers } from "./servers";
 import "./style.css";
 import { Tenants } from "./tenants";
@@ -15,6 +19,8 @@ const PAGES = [
   ["", "home", "ড্যাশবোর্ড"],
   ["queries", "list", "Query"],
   ["tenants", "users", "Tenant"],
+  ["bans", "wall", "IP ban"],
+  ["lists", "book", "তালিকা"],
   ["servers", "server", "সার্ভার"],
 ] as const;
 
@@ -44,13 +50,19 @@ function Panel({ address }: { address: string }) {
       <header>
         <div className="logo">rdns-panel</div>
         <span className="host">{host}</span>
-        <button className="round soft" aria-label="বের হোন" onClick={() => signOut()}><Icon name="out" /></button>
+        <a className="round soft" href="#/account" aria-label="একাউন্ট" aria-current={page === "account" ? "page" : undefined}><Icon name="user" /></a>
       </header>
       <main>
         {page === "queries" ? (
           <Queries search={search} />
         ) : page === "tenants" ? (
-          <Tenants />
+          <Tenants places={server?.device_lock?.devices ?? null} />
+        ) : page === "bans" ? (
+          <Bans />
+        ) : page === "lists" ? (
+          <Lists />
+        ) : page === "account" ? (
+          <Account />
         ) : page === "servers" ? (
           <Servers server={server} host={host} />
         ) : (
@@ -62,6 +74,7 @@ function Panel({ address }: { address: string }) {
           <a key={path} href={`#/${path}`} aria-current={path === page ? "page" : undefined}><Icon name={icon} />{name}</a>
         ))}
       </nav>
+      <Toast />
     </div>
   );
 }

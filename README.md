@@ -1,38 +1,44 @@
 # rdns-panel
 
 The dashboard of [routedns-rs](https://github.com/rtlbd/routedns-rs) for its
-administrator, in Bengali. It only reads.
+administrator, in Bengali.
 
 This is only a frontend: static files, for example on Cloudflare. The backend is
 routedns-rs itself, and the browser talks to
-[its API](https://github.com/rtlbd/routedns-rs#api) directly.
+[its API](https://github.com/rtlbd/routedns-rs#panel) directly.
 
 | Page | Content |
 |---|---|
-| Dashboard | Queries over time, what became of them, what needs attention, most frequent names, clients and lists |
-| Query | The last queries and new ones as they come, with filters. Each one says why it got its answer: rule, list, cache or upstream server |
-| Tenant | The active tenants, and the addresses that they come from |
-| Server | Version and listeners, and response times and errors of each upstream server |
+| Dashboard | Queries over time, for 1 hour up to 1 month, what became of them, what needs attention, most frequent names, clients and lists |
+| Query | The last queries and new ones as they come, with filters. Each one says why it got its answer, and its name can be blocked or allowed |
+| Tenant | All tenants with their status, devices and connections. They can be suspended, and devices removed |
+| IP ban | Banned addresses, for a time or forever |
+| Lists | Names for tenants with a subscription, blocklists and allowlists, and what happens to a name |
+| Server | Version, listeners, certificates, and response times and errors of each upstream server |
+| Account | Password, codes of an app (2FA), passkeys, and signing out other devices |
+
+Pages for parts that aren't in the configuration of routedns-rs say so.
 
 ## Setup
 
 1. Deploy the files to Cloudflare with `npm ci && npm run deploy`. Or let
    Cloudflare build this repository, with the build command `npm run build` and
    the directory `dist`.
-2. Turn on the API of routedns-rs, and allow the address of the panel:
+2. Turn on the panel in routedns-rs, and allow its address:
 
    ```toml
-   [api]
-   token = "${ROUTEDNS_API_TOKEN}"   # openssl rand -hex 32
+   [panel]
+   file = "/data/panel.db"
    origins = ["https://panel.example.com"]
 
    [listeners.admin]
    address = "127.0.0.1:8080"
    protocol = "admin"
+   panel = true
    ```
 
 3. Make the API reachable over HTTPS, for example with a Cloudflare Tunnel. Only
-   let `/api/` through, because the metrics of this listener need no token:
+   let `/api/` through, because the metrics of this listener need no password:
 
    ```yaml
    ingress:
@@ -42,12 +48,17 @@ routedns-rs itself, and the browser talks to
      - service: http_status:404
    ```
 
-4. Open the panel, and sign in with `https://dns-api.example.com` and the token.
+4. Open the panel, and enter `https://dns-api.example.com`. The first time, it asks
+   for the setup code from the log of routedns-rs to create the account.
+5. Turn on 2FA or add a passkey under "একাউন্ট". Do it at the final address of
+   the panel, since passkeys only work there.
 
-The browser keeps the token until the tab is closed, or until signing out with
-"Stay signed in on this device". It is only sent to the server that was entered.
-Whoever has the token can see all queries. To make a token useless, change it in
-routedns-rs and restart it.
+After losing the password, app or passkey, get a new setup code with
+`routedns-rs --reset-panel config.toml`.
+
+The browser keeps the session until the tab is closed, or for 30 days if that was
+chosen. It is only sent to the server that was entered. Queries and statistics
+stay on that server.
 
 The files have no secrets. To hide the panel from others as well, put it behind
 Cloudflare Access. Don't do the same with the API: the browser couldn't get

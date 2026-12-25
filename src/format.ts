@@ -25,6 +25,14 @@ export const clock = (time: string | number, seconds = false) =>
     ...(seconds && { second: "2-digit" }),
   });
 
+/** With the day, for longer times. */
+export const day = (time: string | number, isWithTime = false) =>
+  new Date(time).toLocaleString("bn-BD-u-nu-latn", {
+    day: "numeric",
+    month: "short",
+    ...(isWithTime && { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+  });
+
 export function duration(seconds: number): string {
   const [days, hours, minutes] = [seconds / 86400, (seconds / 3600) % 24, (seconds / 60) % 60].map(Math.floor);
   if (days) return `${days} দিন`;

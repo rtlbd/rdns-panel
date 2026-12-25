@@ -24,10 +24,16 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
             <span className={`pill ${error ? "error" : "ok"}`}>{error ? "সাড়া নেই" : "চালু"}</span>
           </div>
           <dl className="kv">
-            <div><dt>চলছে</dt><dd>{duration(server.uptime_seconds)}</dd></div>
+            <div><dt>চলছে</dt><dd>{duration((Date.now() - Date.parse(server.started_at)) / 1000)}</dd></div>
             <div><dt>ভার্সন</dt><dd>{server.version}</dd></div>
-            <div><dt>মনে রাখে</dt><dd>{count(server.history)}টা query</dd></div>
+            <div><dt>খোলা সংযোগ</dt><dd>{count(server.connections)}</dd></div>
           </dl>
+          {Object.entries(server.certificates ?? {}).map(([file, days]) => (
+            <p key={file} className="cert">
+              <span className={`pill ${days < 14 ? "rate_limited" : "ok"}`}>{days < 0 ? "সার্টিফিকেটের মেয়াদ শেষ" : `সার্টিফিকেট ${days} দিন বাকি`}</span>
+              <small className="soft">{file}</small>
+            </p>
+          ))}
           <h2 className="sub">যেখানে query নেয়</h2>
           <ul className="rows">
             {server.listeners.map((listener) => (
@@ -42,6 +48,7 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
           </ul>
         </div>
       )}
+      {server && <p className="note">শেষ {count(server.history.queries)}টা query আর {server.history.days} দিনের হিসাব রাখা হয়।</p>}
       <h2 className="sub">Upstream</h2>
       <div className="servers">
         {data?.upstreams.map((upstream) => {

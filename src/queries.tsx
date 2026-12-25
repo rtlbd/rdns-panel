@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useQueries, type Query, type Status } from "./api";
-import { clock, count, isAddress, ms } from "./format";
+import { clock, count, day, isAddress, ms } from "./format";
 import { Icon } from "./icons";
-import { Pill, Problem, Sheet, STATUS } from "./parts";
+import { Pill, Problem, say, Sheet, STATUS, useWork } from "./parts";
+import { send } from "./server";
 
 export function Queries({ search }: { search: string }) {
   const filter = new URLSearchParams(search);
@@ -48,7 +49,7 @@ export function Queries({ search }: { search: string }) {
               <button className="row" onClick={() => setOpen(query)}>
                 <span className="text">
                   <b>{query.name}</b>
-                  <small>{clock(query.time, true)}, {query.tenant ?? query.client}</small>
+                  <small>{when(query.time)}, {query.tenant ?? query.client}</small>
                 </span>
                 <small className="soft by">{answeredBy(query)}</small>
                 {query.status !== "allowed" && <Pill status={query.status} />}
@@ -89,6 +90,12 @@ function Search(props: { value: string; onChange: (value: string) => void }) {
   );
 }
 
+/** Queries can be from another day. */
+function when(time: string): string {
+  const isToday = new Date(time).toDateString() === new Date().toDateString();
+  return isToday ? clock(time, true) : `${day(time)}, ${clock(time, true)}`;
+}
+
 function answeredBy({ status, rule, cached, upstream }: Query): string {
   if (status === "blocked" && rule) return rule.list ?? rule.group;
   if (upstream) return upstream.id;
@@ -121,7 +128,7 @@ function Details({ query, onClose }: { query: Query; onClose: () => void }) {
   const facts: [string, string | null | undefined][] = [
     ["কে", query.client],
     ["Tenant", query.tenant],
-    ["কখন", clock(query.time, true)],
+    ["কখন", when(query.time)],
     ["কত সময়ে", ms(query.elapsed_ms)],
     ["ধরন", query.type],
     ["উত্তর", query.rcode],
@@ -148,6 +155,30 @@ function Details({ query, onClose }: { query: Query; onClose: () => void }) {
         <a className="btn" href={link("name", query.name)} onClick={onClose}>এই নামের সব</a>
         <a className="btn" href={link("client", query.client)} onClick={onClose}>এই client-এর সব</a>
       </div>
+      <Decide query={query} onDone={onClose} />
     </Sheet>
+  );
+}
+
+/** Blocks or allows the name for everyone, if the server has a list for it. */
+function Decide({ query, onDone }: { query: Query; onDone: () => void }) {
+  const { error, isBusy, run } = useWork();
+  if (!query.name.includes(".")) return null;
+  const kind = query.status === "blocked" ? "allow" : "block";
+  const decide = () =>
+    run(async () => {
+      const { name } = await send<{ name: string }>("POST", "names", { name: query.name, kind });
+      say(kind === "block" ? `${name} সবার জন্য বন্ধ` : `${name} সবার জন্য খোলা`, () => send("DELETE", `names/${encodeURIComponent(name)}`));
+      onDone();
+    });
+  return (
+    <>
+      <div className="acts">
+        <button className={kind === "block" ? "btn kill" : "btn go"} disabled={isBusy} onClick={() => void decide()}>
+          {kind === "block" ? "নামটা block করুন" : "নামটা allow করুন"}
+        </button>
+      </div>
+      <Problem error={error} />
+    </>
   );
 }

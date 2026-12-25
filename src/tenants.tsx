@@ -1,79 +1,154 @@
 import { useState } from "react";
-import { useData, type Query, type Row, type Stats } from "./api";
-import { ago, count, ms } from "./format";
+import { useData, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
+import { ago, count, duration } from "./format";
 import { Icon } from "./icons";
-import { Go, Problem, Sheet } from "./parts";
+import { Go, Problem, say, Sheet, TENANT, useWork } from "./parts";
+import { send } from "./server";
 
-const MOST = 100;
+const STATUSES = Object.keys(TENANT) as TenantStatus[];
 
-export function Tenants() {
-  const { data, error } = useData<Stats>(`stats?hours=24&top=${MOST}`, 30);
+/** `places` is how many devices each tenant can have. */
+export function Tenants({ places }: { places: number | null }) {
+  const { data, error, isMissing, reload } = useData<{ tenants: Row[] }>("tenants", 10);
   const [text, setText] = useState("");
-  const [open, setOpen] = useState<Row | null>(null);
-  const all = data?.top.tenants ?? [];
-  const found = all.filter(({ value }) => value.toLowerCase().includes(text.trim().toLowerCase()));
+  const [status, setStatus] = useState<TenantStatus | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const work = useWork();
+  if (isMissing) return <><div className="top"><h1>Tenant</h1></div><p className="empty">এই সার্ভারের কনফিগে [tenants] নেই।</p></>;
+  const all = data?.tenants ?? [];
+  const wanted = text.trim().toLowerCase();
+  const found = all.filter((tenant) => (!status || tenant.status === status) && tenant.code.includes(wanted));
+  const refresh = async () => {
+    if (!(await work.run(() => send("POST", "tenants/refresh")))) return;
+    say("তালিকা আনা হয়েছে");
+    reload();
+  };
   return (
     <>
       <div className="top">
         <div>
           <h1>Tenant</h1>
-          <small className="soft">
-            {all.length === MOST ? `গত 24 ঘণ্টায় সবচেয়ে সচল ${MOST}টা` : `গত 24 ঘণ্টায় ${all.length}টা সচল`}
-          </small>
+          <small className="soft">{data && `মোট ${count(all.length)}টা`}</small>
         </div>
+        <button className="round" aria-label="তালিকা আবার আনুন" disabled={work.isBusy} onClick={() => void refresh()}><Icon name="refresh" /></button>
       </div>
-      <Problem error={error} />
+      <Problem error={error ?? work.error} />
       <input className="f" type="search" placeholder="কোড দিয়ে খুঁজুন" aria-label="খুঁজুন" autoCapitalize="off" value={text} onChange={(event) => setText(event.target.value)} />
+      <div className="chips">
+        <button aria-pressed={!status} onClick={() => setStatus(null)}>সব</button>
+        {STATUSES.map((value) => (
+          <button key={value} aria-pressed={status === value} onClick={() => setStatus(value)}>
+            {TENANT[value]} {count(all.filter((tenant) => tenant.status === value).length)}
+          </button>
+        ))}
+      </div>
       {found.length > 0 && (
-        <ul className="list below">
-          {found.map((row) => (
-            <li key={row.value}>
-              <Go title={row.value} note={`${count(row.count)}টা query`} onClick={() => setOpen(row)} />
+        <ul className="list">
+          {/* Drawing thousands takes too long, and nobody reads them. */}
+          {found.slice(0, 200).map((tenant) => (
+            <li key={tenant.code}>
+              <Go title={tenant.code} note={tenant.connections ? `${count(tenant.connections)}টা সংযোগ` : "এখন যুক্ত নেই"} onClick={() => setOpen(tenant.code)}>
+                {tenant.status !== "active" && <span className={`pill ${tenant.status}`}>{TENANT[tenant.status]}</span>}
+                {places !== null && places <= 10 && tenant.devices !== null && <Places used={tenant.devices} all={places} />}
+              </Go>
             </li>
           ))}
         </ul>
       )}
-      {data && found.length === 0 && (
-        <p className="empty">{all.length ? "এমন কোনো tenant নেই।" : "গত 24 ঘণ্টায় কোনো tenant query পাঠায়নি।"}</p>
-      )}
-      {open && <Tenant row={open} onClose={() => setOpen(null)} />}
+      {found.length > 200 && <p className="note">আরও {count(found.length - 200)}টা আছে, কোড লিখে খুঁজুন</p>}
+      {data && found.length === 0 && <p className="empty">এমন কোনো tenant নেই।</p>}
+      {open && <Tenant code={open} places={places} onClose={() => setOpen(null)} onChange={reload} />}
     </>
   );
 }
 
-function Tenant({ row, onClose }: { row: Row; onClose: () => void }) {
-  const code = encodeURIComponent(row.value);
-  const { data, error } = useData<{ queries: Query[] }>(`queries?limit=1000&tenant=${code}`, 10);
-  // The latest first, so the first one of each is the last that it sent.
-  const devices = new Map<string, { last: Query; count: number }>();
-  for (const query of data?.queries ?? []) {
-    const device = devices.get(query.client);
-    if (device) device.count++;
-    else devices.set(query.client, { last: query, count: 1 });
-  }
+const Places = ({ used, all }: { used: number; all: number }) => (
+  <span className="pips" role="img" aria-label={`${all}টা ডিভাইসের মধ্যে ${used}টা`}>
+    {Array.from({ length: all }, (_, index) => <i key={index} className={index < used ? "on" : ""} />)}
+  </span>
+);
+
+function Tenant(props: { code: string; places: number | null; onClose: () => void; onChange: () => void }) {
+  const { code, places } = props;
+  const { data, error, reload } = useData<TenantDetails>(`tenants/${code}`, 5);
+  const [sure, setSure] = useState<"suspend" | "reset" | null>(null);
+  const work = useWork();
+  const change = async (method: string, path: string, text: string) => {
+    setSure(null);
+    if (!(await work.run(() => send(method, `tenants/${code}/${path}`)))) return;
+    say(text);
+    reload();
+    props.onChange();
+  };
+  const devices = data?.devices ?? [];
+  const connections = data?.connections ?? [];
   return (
-    <Sheet over="Tenant code" title={row.value} onClose={onClose}>
-      <dl className="kv">
-        <div><dt>Query (24 ঘণ্টা)</dt><dd>{count(row.count)}</dd></div>
-        <div><dt>গড় সময়</dt><dd>{ms(row.average_ms)}</dd></div>
-      </dl>
-      <h2 className="sub">কোন কোন IP থেকে</h2>
-      <Problem error={error} />
-      <ul className="rows">
-        {[...devices].slice(0, 20).map(([client, { last, count: queries }]) => (
-          <li key={client} className="row">
-            <i className="ico"><Icon name="device" /></i>
-            <span className="text">
-              <b>{client}</b>
-              <small>{last.listener}, {count(queries)}টা query, শেষটা {ago(last.time)}</small>
-            </span>
-          </li>
-        ))}
-        {data && devices.size === 0 && <li className="empty">মনে রাখা query-গুলোর মধ্যে এর কিছু নেই</li>}
-      </ul>
-      <div className="acts">
-        <a className="btn go" href={`#/queries?tenant=${code}`}>এর সব query</a>
-      </div>
+    <Sheet over="Tenant code" title={code} onClose={props.onClose}>
+      <Problem error={error ?? work.error} />
+      {data && (
+        <>
+          <span className={`pill ${data.status}`}>{TENANT[data.status]}</span>
+          {data.devices && (
+            <>
+              <h2 className="sub">ডিভাইস <span className="soft">{devices.length}{places !== null && `/${places}`}</span></h2>
+              <ul className="rows">
+                {devices.map((device) => (
+                  <li key={device.id} className="row">
+                    <i className="ico"><Icon name="device" /></i>
+                    <span className="text">
+                      <b>{device.ip}</b>
+                      <small>{device.expires_in === null ? `${count(device.connections)}টা সংযোগ` : `যুক্ত নেই, ${duration(Math.max(device.expires_in, 60))} পর জায়গা খালি হবে`}</small>
+                    </span>
+                    <button className="btn sm" disabled={work.isBusy} aria-label={`${device.ip} সরান`} onClick={() => void change("DELETE", `devices/${encodeURIComponent(device.id)}`, "ডিভাইস সরানো হয়েছে")}>সরান</button>
+                  </li>
+                ))}
+                {devices.length === 0 && <li className="empty">এখন কোনো ডিভাইস নেই</li>}
+              </ul>
+            </>
+          )}
+          {/* Devices show the same, if they are counted. */}
+          {!data.devices && (
+            <>
+              <h2 className="sub">খোলা সংযোগ <span className="soft">{connections.length}</span></h2>
+              <ul className="rows">
+                {connections.slice(0, 20).map((connection, index) => (
+                  <li key={index} className="row small">
+                    <span className="text"><b>{connection.ip}</b><small>{connection.listener}, {ago(connection.since)}</small></span>
+                  </li>
+                ))}
+                {connections.length === 0 && <li className="empty">এখন যুক্ত নেই</li>}
+              </ul>
+            </>
+          )}
+          {sure ? (
+            <div role="alert" ref={(element) => element?.scrollIntoView({ block: "end" })}>
+              <p className="why">
+                {sure === "suspend"
+                  ? `এর ${connections.length}টা খোলা সংযোগ এখনই কাটা হবে, আর নতুন করে যুক্ত হতে পারবে না।`
+                  : `${devices.length}টা জায়গা খালি হবে। চালু ডিভাইস নিজে থেকে আবার যুক্ত হবে।`}
+              </p>
+              <div className="acts">
+                <button className="btn" onClick={() => setSure(null)}>থাক</button>
+                {sure === "suspend" ? (
+                  <button className="btn sure" onClick={() => void change("POST", "suspend", `${code} suspend হয়েছে`)}>হ্যাঁ, suspend করুন</button>
+                ) : (
+                  <button className="btn sure" onClick={() => void change("DELETE", "devices", "সব ডিভাইস রিসেট হয়েছে")}>হ্যাঁ, রিসেট করুন</button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="acts">
+              <a className="btn" href={`#/queries?tenant=${encodeURIComponent(code)}`}>সব query</a>
+              {devices.length > 0 && <button className="btn" disabled={work.isBusy} onClick={() => setSure("reset")}>সব রিসেট</button>}
+              {data.status === "suspended" ? (
+                <button className="btn go" disabled={work.isBusy} onClick={() => void change("POST", "unsuspend", `${code} আবার চালু`)}>আবার চালু</button>
+              ) : (
+                <button className="btn kill" disabled={work.isBusy} onClick={() => setSure("suspend")}>Suspend</button>
+              )}
+            </div>
+          )}
+        </>
+      )}
     </Sheet>
   );
 }

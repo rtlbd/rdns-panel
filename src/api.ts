@@ -1,7 +1,7 @@
 // What routedns-rs answers, and hooks to get it.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { get, listen } from "./server";
+import { ApiError, get, listen, message } from "./server";
 
 export type Status = "allowed" | "blocked" | "rate_limited" | "error";
 
@@ -19,15 +19,16 @@ export interface Row {
   count: number;
   average_ms: number | null;
 }
-type Table = "names" | "blocked_names" | "clients" | "tenants" | "types" | "rcodes" | "lists" | "upstreams";
+type Table = "names" | "blocked_names" | "clients" | "tenants" | "types" | "rcodes" | "lists" | "upstreams" | "listeners";
 export interface Stats {
   from: string;
   to: string;
   step_seconds: number;
   total: Counts;
   series: Point[];
-  /** Older versions of routedns-rs have no `listeners`. */
-  top: Record<Table, Row[]> & { listeners?: Row[] };
+  /** Nothing is known about the time before it. */
+  first: string | null;
+  top: Record<Table, Row[]>;
 }
 export interface Query {
   id: number;
@@ -57,16 +58,50 @@ export type Upstream = Endpoint & {
 };
 export interface ServerStatus {
   version: string;
-  started: string;
-  uptime_seconds: number;
-  history: number;
+  started_at: string;
+  history: { queries: number; days: number };
   listeners: Endpoint[];
+  connections: number;
+  tenants: { active: number; inactive: number; suspended: number } | null;
+  bans: number | null;
+  device_lock: { devices: number; ttl: number } | null;
+  /** The days that are left, by file */
+  certificates: Record<string, number> | null;
+}
+export type TenantStatus = "active" | "inactive" | "suspended";
+export interface Tenant {
+  code: string;
+  status: TenantStatus;
+  connections: number;
+  devices: number | null;
+}
+export interface TenantDetails {
+  code: string;
+  status: TenantStatus;
+  connections: { ip: string; listener: string; since: string }[];
+  /** `expires_in` is `null` while it is connected. */
+  devices: { id: string; ip: string; connections: number; expires_in: number | null }[] | null;
+}
+export interface Ban {
+  ip: string;
+  reason: string;
+  banned_at: string;
+  expires_at: string | null;
+}
+export interface Account {
+  name: string;
+  totp: boolean;
+  sessions: number;
+  passkeys: { id: string; name: string; host: string; created_at: string; used_at: string | null }[];
 }
 
 /** Asks again every `seconds`. Keeps the last data while it waits. */
 export function useData<T>(path: string, seconds: number) {
   const [state, setState] = useState<{ path: string; data: T } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isMissing, setMissing] = useState(false);
+  const [round, setRound] = useState(0);
+  const reload = useCallback(() => setRound((round) => round + 1), []);
   useEffect(() => {
     const abort = new AbortController();
     let timer: number | undefined;
@@ -78,6 +113,7 @@ export function useData<T>(path: string, seconds: number) {
         setError(null);
       } catch (problem) {
         if (abort.signal.aborted) return;
+        setMissing(problem instanceof ApiError && problem.status === 404);
         setError(message(problem));
       }
       // Nobody looks at a hidden page.
@@ -91,8 +127,9 @@ export function useData<T>(path: string, seconds: number) {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [path, seconds]);
-  return { data: state?.data ?? null, error, isStale: state !== null && state.path !== path };
+  }, [path, seconds, round]);
+  // `isMissing`: the server isn't configured for it.
+  return { data: state?.data ?? null, error, isMissing, reload, isStale: state !== null && state.path !== path };
 }
 
 const PAGE = 100;
@@ -106,7 +143,7 @@ interface Page {
 
 const key = (query: Query) => `${query.id} ${query.time}`;
 
-/** The latest first. IDs start again when the server does. */
+/** The latest first. */
 function merge(a: Query[], b: Query[]): Query[] {
   const all = new Map([...a, ...b].map((query) => [key(query), query]));
   return [...all.values()].sort((x, y) => Date.parse(y.time) - Date.parse(x.time) || y.id - x.id);
@@ -181,8 +218,4 @@ export function useQueries(filter: string, isLive: boolean) {
     }
   }, [filter, next]);
   return { queries, error, lost, more: next === null ? null : more };
-}
-
-function message(problem: unknown): string {
-  return problem instanceof Error ? problem.message : String(problem);
 }

@@ -1,13 +1,20 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import type { Row, Status } from "./api";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import type { Row, Status, TenantStatus } from "./api";
 import { count } from "./format";
 import { Icon, type IconName } from "./icons";
+import { message } from "./server";
 
 export const STATUS: Record<Status, string> = {
   allowed: "চলেছে",
   blocked: "Block",
   rate_limited: "সীমা পার",
   error: "ব্যর্থ",
+};
+
+export const TENANT: Record<TenantStatus, string> = {
+  active: "সক্রিয়",
+  inactive: "মেয়াদ শেষ",
+  suspended: "Suspended",
 };
 
 export const Pill = ({ status }: { status: Status }) => <span className={`pill ${status}`}>{STATUS[status]}</span>;
@@ -75,7 +82,7 @@ export function Bars(props: { rows: Row[]; all: number; value?: (row: Row) => st
 }
 
 /** Comes up from below on phones, and in the middle elsewhere. */
-export function Sheet(props: { over: string; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet(props: { over?: string; title: string; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!dialog.current!.open) dialog.current!.showModal();
@@ -91,7 +98,7 @@ export function Sheet(props: { over: string; title: string; onClose: () => void;
       <div className="sheet">
         <div className="dh">
           <div>
-            <small className="soft">{props.over}</small>
+            {props.over && <small className="soft">{props.over}</small>}
             <h2>{props.title}</h2>
           </div>
           <button className="round" aria-label="বন্ধ করুন" onClick={close}><Icon name="close" /></button>
@@ -99,5 +106,103 @@ export function Sheet(props: { over: string; title: string; onClose: () => void;
         {props.children}
       </div>
     </dialog>
+  );
+}
+
+/** Several choices of a form, of which one is taken. */
+export function Choice<T extends string>(props: {
+  label: string;
+  name: string;
+  options: readonly (readonly [T, string])[];
+  value: T;
+  onChange?: (value: T) => void;
+}) {
+  return (
+    <div className="seg" role="radiogroup" aria-label={props.label}>
+      {props.options.map(([value, text]) => (
+        <label key={value}>
+          <input
+            type="radio"
+            name={props.name}
+            value={value}
+            {...(props.onChange
+              ? { checked: value === props.value, onChange: () => props.onChange!(value) }
+              : { defaultChecked: value === props.value })}
+          />
+          <span>{text}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** A change that takes a while and can fail. Resolves to whether it worked. */
+export function useWork() {
+  const [error, setError] = useState<string | null>(null);
+  const [isBusy, setBusy] = useState(false);
+  const run = async (work: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      return true;
+    } catch (problem) {
+      setError(message(problem));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** With the fields of the form that is sent. */
+  const submit = (work: (field: (name: string) => string) => Promise<unknown>) => (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void run(() => work((name) => String(form.get(name) ?? "")));
+  };
+  return { error, isBusy, run, submit };
+}
+
+interface Said {
+  text: string;
+  undo: (() => Promise<unknown>) | undefined;
+}
+let said: Said | null = null;
+let timer: number | undefined;
+const watching = new Set<() => void>();
+
+function tell(what: Said | null) {
+  said = what;
+  watching.forEach((changed) => changed());
+}
+
+/** Shows for a while what has happened, and how to undo it. */
+export function say(text: string, undo?: () => Promise<unknown>) {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => tell(null), 6000);
+  tell({ text, undo });
+}
+
+export function Toast() {
+  const subscribe = (changed: () => void) => {
+    watching.add(changed);
+    return () => void watching.delete(changed);
+  };
+  const now = useSyncExternalStore(subscribe, () => said);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Only what is opened last is above an open sheet.
+    if (!now) return;
+    const element = ref.current;
+    element?.showPopover?.();
+    return () => element?.hidePopover?.();
+  }, [now]);
+  const undo = () => {
+    tell(null);
+    now!.undo!().catch((problem: unknown) => say(message(problem)));
+  };
+  return (
+    <div className="toast" role="status" popover="manual" ref={ref}>
+      {now && <p><span>{now.text}</span>{now.undo && <button onClick={undo}>ফেরান</button>}</p>}
+    </div>
   );
 }
