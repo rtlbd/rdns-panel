@@ -1,10 +1,12 @@
 import "@fontsource-variable/anek-bangla";
-import { StrictMode, useEffect, useSyncExternalStore } from "react";
+import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account";
 import { useData, type ServerStatus } from "./api";
 import { Bans } from "./bans";
+import { Client } from "./client";
 import { Dashboard } from "./dashboard";
+import { Find } from "./find";
 import { Icon } from "./icons";
 import { Lists } from "./lists";
 import { Login } from "./login";
@@ -30,6 +32,17 @@ const MORE = {
 };
 const note = (path: string) => (MORE as Record<string, string>)[path];
 
+/** What somebody may type for a page, besides its name */
+const WORDS: Record<string, string> = {
+  "": "home dashboard হোম",
+  queries: "log লগ",
+  lists: "blocklist allowlist bd ডোমেইন",
+  system: "cpu ram load disk network os সিস্টেম",
+  servers: "server upstream listener certificate সার্টিফিকেট",
+  account: "password 2fa passkey পাসওয়ার্ড",
+};
+const PAGES = GROUPS.flatMap(([, pages]) => pages.map(([path, icon, name]) => [path, icon, name, WORDS[path] ?? ""] as const));
+
 function useHash(): string {
   const subscribe = (changed: () => void) => {
     window.addEventListener("hashchange", changed);
@@ -48,10 +61,23 @@ function Panel({ address }: { address: string }) {
   const [page = "", search = ""] = useHash().replace(/^#\/?/, "").split("?", 2);
   const { data: server, error } = useData<ServerStatus>("status", 30);
   const { host } = new URL(address);
+  const [isFinding, setFinding] = useState(false);
+  const ip = page === "client" ? new URLSearchParams(search).get("ip") : null;
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [page]);
-  const current = (path: string) => (path === page ? "page" : undefined);
+  }, [page, ip]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const isTyping = (event.target as Element).matches("input, select");
+      if (!(event.key === "k" && (event.ctrlKey || event.metaKey)) && (event.key !== "/" || isTyping)) return;
+      event.preventDefault();
+      // Not above another sheet
+      if (!document.querySelector("dialog[open]")) setFinding(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const current = (path: string) => (path === (ip ? "queries" : page) ? "page" : undefined);
   return (
     <div className="app">
       <header>
@@ -59,18 +85,21 @@ function Panel({ address }: { address: string }) {
         <p className="host" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`}>
           <i className={error ? "dot bad" : "dot"} /><span>{host}</span>
         </p>
+        <button className="tool seek" onClick={() => setFinding(true)}><Icon name="search" /><span>খুঁজুন</span><kbd aria-hidden="true">/</kbd></button>
       </header>
       <main>
         {page === "menu" ? (
           <Menu />
         ) : page === "queries" ? (
           <Queries search={search} />
+        ) : ip ? (
+          <Client key={ip} ip={ip} />
         ) : page === "tenants" ? (
-          <Tenants places={server?.device_lock?.devices ?? null} />
+          <Tenants places={server?.device_lock?.devices ?? null} search={search} />
         ) : page === "bans" ? (
           <Bans />
         ) : page === "lists" ? (
-          <Lists />
+          <Lists search={search} />
         ) : page === "account" ? (
           <Account />
         ) : page === "system" ? (
@@ -92,6 +121,7 @@ function Panel({ address }: { address: string }) {
         ))}
         <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />মেনু</a>
       </nav>
+      {isFinding && <Find pages={PAGES} onClose={() => setFinding(false)} />}
       <Toast />
     </div>
   );

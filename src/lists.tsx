@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useData } from "./api";
 import { ago, count } from "./format";
 import { Icon } from "./icons";
@@ -48,7 +48,7 @@ const HINT: Record<Kind, string> = {
 const FORMATS = [["adblock", "Adblock"], ["hosts", "Hosts"], ["domain", "Domain"]] as const;
 const size = (list: List) => list.rules ?? list.names ?? null;
 
-export function Lists() {
+export function Lists({ search }: { search: string }) {
   const [chosen, setKind] = useState<Kind | null>(null);
   const bd = useData<{ routes: string[] }>("bd", 60);
   // Servers without Bangladeshi names start with the next one.
@@ -59,7 +59,14 @@ export function Lists() {
   const [open, setOpen] = useState<string | null>(null);
   const [openName, setOpenName] = useState<string | null>(null);
   const [isAdding, setAdding] = useState(false);
-  const [isChecking, setChecking] = useState(false);
+  /** Empty if it isn't known yet */
+  const [checking, setChecking] = useState<string | null>(null);
+  const asked = new URLSearchParams(search).get("check");
+  useEffect(() => setChecking(asked), [asked]);
+  const endCheck = () => {
+    setChecking(null);
+    if (asked) window.location.replace("#/lists");
+  };
   const work = useWork();
   const reload = () => (lists.reload(), names.reload());
   const isReady = !lists.isStale && !names.isStale;
@@ -90,7 +97,7 @@ export function Lists() {
     <>
       <div className="top">
         <h1>তালিকা</h1>
-        <button className="btn" onClick={() => setChecking(true)}><Icon name="search" />নাম যাচাই</button>
+        <button className="btn" onClick={() => setChecking("")}><Icon name="search" />নাম যাচাই</button>
         <button className="btn go" onClick={() => setAdding(true)}><Icon name="plus" />নতুন</button>
       </div>
       {tabs}
@@ -138,7 +145,7 @@ export function Lists() {
           )}
         </section>
       </div>
-      {isChecking && <Check onClose={() => setChecking(false)} />}
+      {checking !== null && <Check key={checking} asked={checking} onClose={endCheck} />}
       {current && <Details key={current.id} at={at} list={current} routes={routes} onClose={() => setOpen(null)} onChange={reload} />}
       {currentName && <NameDetails at={at} one={currentName} routes={routes} onClose={() => setOpenName(null)} onChange={reload} />}
       {isAdding && <Add kind={kind} routes={routes} onClose={() => setAdding(false)} onDone={() => (setAdding(false), reload())} />}
@@ -285,22 +292,27 @@ function Add({ kind, routes, onClose, onDone }: { kind: Kind; routes: string[]; 
 }
 
 /** What happens to a name, for tenants with and without a subscription. */
-function Check({ onClose }: { onClose: () => void }) {
+function Check({ asked, onClose }: { asked: string; onClose: () => void }) {
   const [checked, setChecked] = useState<Checked | null>(null);
   const { error, isBusy, run } = useWork();
-  const check = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const name = String(new FormData(event.currentTarget).get("name"));
+  const check = (name: string) => {
     setChecked(null);
     void run(async () => setChecked(await send<Checked>("GET", `check?name=${encodeURIComponent(name.trim())}`)));
+  };
+  useEffect(() => {
+    if (asked) check(asked);
+  }, [asked]);
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    check(String(new FormData(event.currentTarget).get("name")));
   };
   const verdict = (text: string, works: boolean) => (
     <div className={works ? "yes" : "no"}><small>{text}</small><b>{works ? "চলে" : "চলে না"}</b></div>
   );
   return (
     <Sheet title="নাম যাচাই" onClose={onClose}>
-      <form className="ask" onSubmit={check}>
-        <input className="f" name="name" required aria-label="যে নাম যাচাই করবেন" placeholder="app.mybank.example" autoComplete="off" autoCapitalize="off" inputMode="url" spellCheck={false} />
+      <form className="ask" onSubmit={submit}>
+        <input className="f" name="name" defaultValue={asked} required aria-label="যে নাম যাচাই করবেন" placeholder="app.mybank.example" autoComplete="off" autoCapitalize="off" inputMode="url" spellCheck={false} />
         <button className="btn go" disabled={isBusy}>দেখুন</button>
       </form>
       <div role="status">

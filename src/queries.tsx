@@ -10,7 +10,6 @@ const RESULTS: [Status | "", string][] = [["", "সব"], ...(Object.entries(STA
 export function Queries({ search }: { search: string }) {
   const filter = new URLSearchParams(search);
   const [isLive, setLive] = useState(true);
-  const [open, setOpen] = useState<Query | null>(null);
   const { queries, error, lost, more } = useQueries(search, isLive);
   const change = (values: Record<string, string>) => {
     const changed = new URLSearchParams(search);
@@ -42,32 +41,40 @@ export function Queries({ search }: { search: string }) {
           ))}
         </div>
       )}
+      {filter.get("client") && <a className="link" href={`#/client?ip=${encodeURIComponent(filter.get("client")!)}`}>{filter.get("client")}-এর হিসাব ও ban</a>}
       <Problem error={error} />
       {lost > 0 && <p className="problem">এত দ্রুত আসছে যে {count(lost)}টা query দেখানো যায়নি।</p>}
-      {queries && queries.length > 0 && (
-        <div className="panel table queries">
-          <div className="head" aria-hidden="true"><span>কখন</span><span>নাম</span><span>ধরন</span><span>কে</span><span>ফল</span><span>কোথা থেকে</span><span>সময়</span></div>
-          <ul>
-            {queries.map((query) => (
-              <li key={`${query.id} ${query.time}`}>
-                <button className="line" onClick={() => setOpen(query)}>
-                  <span className="when">{when(query.time)}</span>
-                  <b className="name"><Name>{query.name}</Name></b>
-                  <span className="type">{query.type}</span>
-                  <span className="who">{query.tenant ?? query.client}</span>
-                  <Pill status={query.status} />
-                  <span className="by">{answeredBy(query)}</span>
-                  <span className="ms">{ms(query.elapsed_ms)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {queries && queries.length > 0 && <QueryTable queries={queries} />}
       {queries?.length === 0 && (
         <p className="empty">{/^[\d.]+$/.test(text) ? "এমন কিছু নেই। IP হলে পুরোটা লিখুন।" : "এমন কোনো query নেই।"}</p>
       )}
       {more && <button className="btn more" onClick={() => (setLive(false), void more())}>আরও পুরনো</button>}
+    </>
+  );
+}
+
+export function QueryTable({ queries }: { queries: Query[] }) {
+  const [open, setOpen] = useState<Query | null>(null);
+  return (
+    <>
+      <div className="panel table queries">
+        <div className="head" aria-hidden="true"><span>কখন</span><span>নাম</span><span>ধরন</span><span>কে</span><span>ফল</span><span>কোথা থেকে</span><span>সময়</span></div>
+        <ul>
+          {queries.map((query) => (
+            <li key={`${query.id} ${query.time}`}>
+              <button className="line" onClick={() => setOpen(query)}>
+                <span className="when">{when(query.time)}</span>
+                <b className="name"><Name>{query.name}</Name></b>
+                <span className="type">{query.type}</span>
+                <span className="who">{query.tenant ?? query.client}</span>
+                <Pill status={query.status} />
+                <span className="by">{answeredBy(query)}</span>
+                <span className="ms">{ms(query.elapsed_ms)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
       {open && <Details query={open} onClose={() => setOpen(null)} />}
     </>
   );
@@ -141,7 +148,6 @@ function Details({ query, onClose }: { query: Query; onClose: () => void }) {
     ["পথ", query.listener],
     ["Group", rule?.group],
   ];
-  const link = (field: string, value: string) => `#/queries?${field}=${encodeURIComponent(value)}`;
   return (
     <Sheet over="Query" title={query.name} onClose={onClose}>
       <Pill status={query.status} />
@@ -158,8 +164,8 @@ function Details({ query, onClose }: { query: Query; onClose: () => void }) {
       )}
       <div className="foot">
         <div className="acts">
-          <a className="btn" href={link("name", query.name)} onClick={onClose}>এই নামের সব</a>
-          <a className="btn" href={link("client", query.client)} onClick={onClose}>এই client-এর সব</a>
+          <a className="btn" href={`#/queries?name=${encodeURIComponent(query.name)}`} onClick={onClose}>এই নামের সব</a>
+          <a className="btn" href={`#/client?ip=${encodeURIComponent(query.client)}`} onClick={onClose}>এই client</a>
         </div>
         <Decide query={query} onDone={onClose} />
       </div>

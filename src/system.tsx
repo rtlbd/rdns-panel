@@ -5,7 +5,7 @@ import { useData, type Machine, type Usage } from "./api";
 import { number, Plot } from "./chart";
 import { bytes, count, duration, share } from "./format";
 import type { IconName } from "./icons";
-import { Problem, Text } from "./parts";
+import { Figures, Problem, Text } from "./parts";
 import { Ranges, useHours } from "./ranges";
 
 type Metric = "cpu" | "memory" | "load" | "network";
@@ -36,11 +36,7 @@ export function System() {
         <div className={isStale ? "stale" : ""}>
           {problems.length > 0 && <ul className="warns">{problems.map((problem) => <li key={problem.title} className="row"><Text {...problem} /></li>)}</ul>}
           <section className="panel">
-            <div className="figs" role="group" aria-label="গ্রাফে কী দেখাবে">
-              {figures.map(([one, name, value]) => (
-                <button key={one} aria-pressed={one === metric} onClick={() => setMetric(one)}><span>{name}</span><b>{value}</b></button>
-              ))}
-            </div>
+            <Figures value={metric} options={figures} onChange={setMetric} />
             <Over data={data} metric={metric} />
           </section>
           <div className="tops">

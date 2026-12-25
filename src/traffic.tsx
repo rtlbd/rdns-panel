@@ -3,22 +3,9 @@
 import type { Point, Stats } from "./api";
 import { number, Plot } from "./chart";
 import { ms, share } from "./format";
+import { join } from "./periods";
 
 export type Metric = "queries" | "blocked" | "cached" | "average_ms";
-
-function join(points: Point[]) {
-  const sum = (field: "queries" | "blocked" | "rate_limited" | "errors" | "cached") => points.reduce((all, point) => all + point[field], 0);
-  const timed = points.filter((point) => point.average_ms !== null);
-  const weight = timed.reduce((all, point) => all + point.queries, 0);
-  return {
-    queries: sum("queries"),
-    blocked: sum("blocked"),
-    rate_limited: sum("rate_limited"),
-    errors: sum("errors"),
-    cached: sum("cached"),
-    average_ms: weight ? timed.reduce((all, point) => all + point.average_ms! * point.queries, 0) / weight : null,
-  };
-}
 
 export function Traffic({ stats, metric }: { stats: Stats; metric: Metric }) {
   if (metric === "average_ms") {
@@ -29,8 +16,8 @@ export function Traffic({ stats, metric }: { stats: Stats; metric: Metric }) {
     return <Plot data={stats} join={join} value={part} isOrange={metric === "blocked"} tick={(tick) => `${number(tick)}%`} tell={(point) => share(point[metric], point.queries)} about="মোট query-র কত ভাগ" />;
   }
   // Small servers would only have zeros per second.
-  const isBusy = Math.max(0, ...stats.series.map((point) => point.queries / stats.step_seconds)) >= 3;
-  const [factor, unit] = isBusy ? [1, "সেকেন্ডে"] : [60, "মিনিটে"];
+  const most = Math.max(0, ...stats.series.map((point) => point.queries / stats.step_seconds));
+  const [factor, unit] = most >= 3 ? [1, "সেকেন্ডে"] : 60 * most >= 3 ? [60, "মিনিটে"] : [3600, "ঘণ্টায়"];
   return (
     <Plot
       data={stats}

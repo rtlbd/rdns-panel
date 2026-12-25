@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useData, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
 import { ago, count, duration } from "./format";
 import { Icon } from "./icons";
@@ -8,11 +8,17 @@ import { send } from "./server";
 const STATUSES: [TenantStatus | "", string][] = [["", "সব"], ...(Object.entries(TENANT) as [TenantStatus, string][])];
 
 /** `places` is how many devices each tenant can have. */
-export function Tenants({ places }: { places: number | null }) {
+export function Tenants({ places, search }: { places: number | null; search: string }) {
   const { data, error, isMissing, reload } = useData<{ tenants: Row[] }>("tenants", 10);
   const [text, setText] = useState("");
   const [status, setStatus] = useState<TenantStatus | "">("");
   const [open, setOpen] = useState<string | null>(null);
+  const asked = new URLSearchParams(search).get("code");
+  useEffect(() => setOpen(asked), [asked]);
+  const close = () => {
+    setOpen(null);
+    if (asked) window.location.replace("#/tenants");
+  };
   const work = useWork();
   if (isMissing) return <><div className="top"><h1>Tenant</h1></div><p className="empty">এই সার্ভারের কনফিগে [tenants] নেই।</p></>;
   const all = data?.tenants ?? [];
@@ -60,7 +66,7 @@ export function Tenants({ places }: { places: number | null }) {
       )}
       {found.length > 200 && <p className="note">আরও {count(found.length - 200)}টা আছে, কোড লিখে খুঁজুন</p>}
       {data && found.length === 0 && <p className="empty">এমন কোনো tenant নেই।</p>}
-      {open && <Tenant code={open} places={places} onClose={() => setOpen(null)} onChange={reload} />}
+      {open && <Tenant code={open} places={places} onClose={close} onChange={reload} />}
     </>
   );
 }
@@ -100,7 +106,7 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
                   <li key={device.id} className="row">
                     <Icon name="device" />
                     <span className="text">
-                      <b>{device.ip}</b>
+                      <b><a href={`#/client?ip=${encodeURIComponent(device.ip)}`}>{device.ip}</a></b>
                       <small>{device.expires_in === null ? `${count(device.connections)}টা সংযোগ` : `যুক্ত নেই, ${duration(Math.max(device.expires_in, 60))} পর জায়গা খালি হবে`}</small>
                     </span>
                     <button className="btn" disabled={work.isBusy} aria-label={`${device.ip} সরান`} onClick={() => void change("DELETE", `devices/${encodeURIComponent(device.id)}`, "ডিভাইস সরানো হয়েছে")}>সরান</button>

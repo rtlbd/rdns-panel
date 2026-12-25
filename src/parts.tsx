@@ -46,6 +46,17 @@ export function Tabs<T extends string>(props: {
   );
 }
 
+/** The main numbers. The chosen one is in the chart below. */
+export const Figures = <T extends string>(props: { value: T; options: [value: T, name: string, figure: string, note?: string][]; onChange: (value: T) => void }) => (
+  <div className="figs" role="group" aria-label="গ্রাফে কী দেখাবে">
+    {props.options.map(([value, name, figure, note]) => (
+      <button key={value} aria-pressed={value === props.value} onClick={() => props.onChange(value)}>
+        <span>{name}</span><b>{figure}</b>{note && <small>{note}</small>}
+      </button>
+    ))}
+  </div>
+);
+
 export const Text = ({ icon, title, note }: { icon?: IconName | undefined; title: string; note: string }) => (
   <>
     {icon && <Icon name={icon} />}

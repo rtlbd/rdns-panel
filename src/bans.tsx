@@ -8,20 +8,22 @@ import { send } from "./server";
 const LONG = [["3600", "1 ঘণ্টা"], ["86400", "24 ঘণ্টা"], ["604800", "7 দিন"], ["0", "স্থায়ী"]] as const;
 
 /** `seconds` is 0 for a ban that doesn't end. */
-export const ban = (ip: string, reason: string, seconds: number) =>
+const ban = (ip: string, reason: string, seconds: number) =>
   send("PUT", `bans/${ip}`, { reason, ...(seconds && { seconds }) });
+
+const rest = (end: string) => Math.max(1, Math.ceil((Date.parse(end) - Date.now()) / 1000));
+
+export async function unban({ ip, reason, expires_at }: Ban, reload: () => void) {
+  await send("DELETE", `bans/${ip}`);
+  say(`${ip} unban হয়েছে`, () => ban(ip, reason, expires_at ? rest(expires_at) : 0).then(reload));
+  reload();
+}
 
 export function Bans() {
   const { data, error, isMissing, reload } = useData<{ bans: Ban[] }>("bans", 15);
   const [isAdding, setAdding] = useState(false);
   const work = useWork();
   if (isMissing) return <><div className="top"><h1>IP ban</h1></div><p className="empty">এই সার্ভারের কনফিগে [bans] নেই, তাই এখান থেকে ban করা যায় না।</p></>;
-  const rest = (end: string) => Math.max(1, Math.ceil((Date.parse(end) - Date.now()) / 1000));
-  const unban = async ({ ip, reason, expires_at }: Ban) => {
-    if (!(await work.run(() => send("DELETE", `bans/${ip}`)))) return;
-    say(`${ip} unban হয়েছে`, () => ban(ip, reason, expires_at ? rest(expires_at) : 0).then(reload));
-    reload();
-  };
   return (
     <>
       <div className="top">
@@ -35,22 +37,22 @@ export function Bans() {
           <ul>
             {data.bans.map((one) => (
               <li key={one.ip} className="line">
-                <b className="name">{one.ip}</b>
+                <a className="name" href={`#/client?ip=${encodeURIComponent(one.ip)}`}>{one.ip}</a>
                 <span className="why">{one.reason}</span>
                 <span className="who">{one.expires_at ? `${duration(Math.max(rest(one.expires_at), 60))} বাকি` : "স্থায়ী"}</span>
-                <button className="btn" disabled={work.isBusy} aria-label={`${one.ip} unban করুন`} onClick={() => void unban(one)}>Unban</button>
+                <button className="btn" disabled={work.isBusy} aria-label={`${one.ip} unban করুন`} onClick={() => void work.run(() => unban(one, reload))}>Unban</button>
               </li>
             ))}
           </ul>
         </div>
       )}
       {data?.bans.length === 0 && <p className="empty">এখন কেউ ban নেই।</p>}
-      {isAdding && <Add onClose={() => setAdding(false)} onDone={() => (setAdding(false), reload())} />}
+      {isAdding && <BanSheet onClose={() => setAdding(false)} onDone={() => (setAdding(false), reload())} />}
     </>
   );
 }
 
-function Add({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function BanSheet({ ip, onClose, onDone }: { ip?: string; onClose: () => void; onDone: () => void }) {
   const { error, isBusy, submit } = useWork();
   const add = submit(async (field) => {
     const ip = field("ip").trim();
@@ -65,7 +67,7 @@ function Add({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
         <Problem error={error} />
         <label>
           IP ঠিকানা
-          <input className="f" name="ip" required pattern="[0-9a-fA-F:.]+" title="যেমন 198.51.100.7" placeholder="198.51.100.7" autoComplete="off" autoCapitalize="off" />
+          <input className="f" name="ip" defaultValue={ip} readOnly={ip !== undefined} required pattern="[0-9a-fA-F:.]+" title="যেমন 198.51.100.7" placeholder="198.51.100.7" autoComplete="off" autoCapitalize="off" />
         </label>
         <label>
           কারণ (ঐচ্ছিক)

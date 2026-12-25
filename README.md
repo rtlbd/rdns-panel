@@ -9,13 +9,17 @@ routedns-rs itself, and the browser talks to
 
 | Page | Content |
 |---|---|
-| Dashboard | Queries, blocked and cached ones, and the time they took, for 1 hour up to 30 days; what needs attention; and where most are, by name, client, tenant, result, type, list, listener and upstream |
+| Dashboard | Queries, blocked and cached ones, and the time they took, for 1 hour up to 30 days and compared with the time before; what needs attention; and where most are, by name, client, tenant, result, type, list, listener and upstream |
 | Query | The last queries and new ones as they come, with filters. Each one says why it got its answer, and its name can be blocked or allowed |
+| Client | What one address asked for, from its last 1000 queries, with its tenants and a ban |
 | Tenant | All tenants with their status, devices and connections. They can be suspended, and devices removed |
 | IP ban | Banned addresses, for a time or forever |
 | Lists | Names for tenants with a subscription, blocklists and allowlists, and what happens to a name |
 | Server | Version, listeners, certificates, and response times and errors of each upstream server |
 | Account | Password, codes of an app (2FA), passkeys, and signing out other devices |
+
+The search at the top, or the keys `/` and Ctrl+K, finds names, addresses, tenants
+and pages.
 
 Pages for parts that aren't in the configuration of routedns-rs say so.
 

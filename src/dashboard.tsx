@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { useData, type Row, type ServerStatus, type Stats, type Upstream } from "./api";
+import { useData, type ServerStatus, type Stats, type Upstream } from "./api";
 import { count, day, ms, share, short } from "./format";
 import type { IconName } from "./icons";
-import { Go, Problem, STATUS } from "./parts";
+import { Figures, Go, Problem } from "./parts";
+import { compare } from "./periods";
 import { Ranges, useHours } from "./ranges";
+import { Top, type Tables } from "./top";
 import { Traffic, type Metric } from "./traffic";
 
 export function Dashboard({ server }: { server: ServerStatus | null }) {
@@ -11,13 +13,17 @@ export function Dashboard({ server }: { server: ServerStatus | null }) {
   const [metric, setMetric] = useState<Metric>("queries");
   const { data: stats, error, isStale } = useData<Stats>(`stats?hours=${hours}&top=10`, hours > 24 ? 60 : 10);
   const { data: upstreams } = useData<{ upstreams: Upstream[] }>("upstreams", 30);
+  // The server keeps 30 days.
+  const twice = useData<Stats>(hours <= 360 ? `stats?hours=${2 * hours}&top=1` : null, 60);
+  const before = stats && twice.data && !isStale && !twice.isStale ? compare(stats, twice.data) : null;
   const total = stats?.total;
   const problems = stats ? findProblems(server, stats, upstreams?.upstreams ?? []) : [];
-  const figures: [Metric, string, string][] = total ? [
-    ["queries", "Query", short(total.queries)],
-    ["blocked", "Block", share(total.blocked, total.queries)],
-    ["cached", "Cache", share(total.cached, total.queries)],
-    ["average_ms", "গড় সময়", ms(total.average_ms)],
+  const was = (value: string) => before ? `ছিল ${value}` : "";
+  const figures: [Metric, string, string, string][] = total ? [
+    ["queries", "Query", short(total.queries), before ? grown(before.growth) : ""],
+    ["blocked", "Block", share(total.blocked, total.queries), was(share(before?.blocked ?? 0, before?.queries ?? 0))],
+    ["cached", "Cache", share(total.cached, total.queries), was(share(before?.cached ?? 0, before?.queries ?? 0))],
+    ["average_ms", "গড় সময়", ms(total.average_ms), was(ms(before?.average_ms ?? null))],
   ] : [];
   return (
     <>
@@ -30,12 +36,9 @@ export function Dashboard({ server }: { server: ServerStatus | null }) {
         <div className={isStale ? "stale" : ""}>
           {problems.length > 0 && <ul className="warns">{problems.map((problem) => <li key={problem.title}><Go {...problem} /></li>)}</ul>}
           <section className="panel">
-            <div className="figs" role="group" aria-label="গ্রাফে কী দেখাবে">
-              {figures.map(([one, name, value]) => (
-                <button key={one} aria-pressed={one === metric} onClick={() => setMetric(one)}><span>{name}</span><b>{value}</b></button>
-              ))}
-            </div>
+            <Figures value={metric} options={figures} onChange={setMetric} />
             <Traffic stats={stats} metric={metric} />
+            {before && <p className="note">তুলনা আগের {hours > 24 ? `${hours / 24} দিনের` : `${hours} ঘণ্টার`} সাথে</p>}
             {stats.first && Date.parse(stats.first) - Date.parse(stats.from) > hours * 36_000 && (
               <p className="note">হিসাব শুরু {day(stats.first, true)} থেকে</p>
             )}
@@ -47,6 +50,12 @@ export function Dashboard({ server }: { server: ServerStatus | null }) {
       )}
     </>
   );
+}
+
+function grown(growth: number): string {
+  const percent = Math.round(100 * Math.abs(growth));
+  if (percent === 0) return "আগের মতোই";
+  return `${count(percent)}% ${growth > 0 ? "বেশি" : "কম"}`;
 }
 
 /** What somebody should look at. */
@@ -71,52 +80,9 @@ function findProblems(server: ServerStatus | null, { total }: Stats, upstreams: 
   return problems;
 }
 
-type Table = keyof Stats["top"] | "status";
-/** What each value is a part of, and the filter for its queries. */
-const TOPS: [Table, string, ("queries" | "blocked")?, string?][][] = [
-  [["names", "নাম", "queries", "name"], ["blocked_names", "Block হওয়া নাম", "blocked", "status=blocked&name"]],
-  [["clients", "Client", "queries", "client"], ["tenants", "Tenant", "queries", "tenant"]],
-  [["status", "ফল", "queries", "status"], ["types", "ধরন", "queries", "type"], ["lists", "List", "blocked"]],
+const TOPS: Tables[] = [
+  [["names", "নাম", "queries", "queries?name"], ["blocked_names", "Block হওয়া নাম", "blocked", "queries?status=blocked&name"]],
+  [["clients", "Client", "queries", "client?ip"], ["tenants", "Tenant", "queries", "queries?tenant"]],
+  [["status", "ফল", "queries", "queries?status"], ["types", "ধরন", "queries", "queries?type"], ["lists", "List", "blocked"]],
   [["listeners", "Listener", "queries"], ["upstreams", "Upstream", "queries"]],
 ];
-const SHOWN = 6;
-
-function rowsOf(table: Table, { total, top }: Stats): Row[] {
-  if (table !== "status") return top[table];
-  const { queries, blocked, rate_limited, errors } = total;
-  const results = { allowed: queries - blocked - rate_limited - errors, blocked, rate_limited, error: errors };
-  return Object.entries(results).filter(([, count]) => count > 0).map(([value, count]) => ({ value, count, average_ms: null }));
-}
-
-/** Where most of the queries are, by one thing at a time. */
-function Top({ stats, tables }: { stats: Stats; tables: (typeof TOPS)[number] }) {
-  const [chosen, setChosen] = useState(0);
-  const [isOpen, setOpen] = useState(false);
-  const [table, , whole = "queries", filter] = tables[chosen]!;
-  const rows = rowsOf(table, stats);
-  const most = Math.max(1, ...rows.map((row) => row.count));
-  return (
-    <section className="panel">
-      <div className="pick" role="group" aria-label="কীসের তালিকা">
-        {tables.map(([one, name], index) => <button key={one} aria-pressed={index === chosen} onClick={() => setChosen(index)}>{name}</button>)}
-      </div>
-      {rows.length === 0 && <p className="empty">এই সময়ে কিছু নেই</p>}
-      <ul className="bars">
-        {rows.slice(0, isOpen ? undefined : SHOWN).map((row) => {
-          const name = table === "status" ? STATUS[row.value as keyof typeof STATUS] : row.value;
-          const content = (
-            <>
-              <i style={{ width: `${(100 * row.count) / most}%` }} />
-              <span title={name}>{name}</span>
-              {table === "upstreams" && <small>{ms(row.average_ms)}</small>}
-              <b>{short(row.count)}</b>
-              <small>{share(row.count, stats.total[whole])}</small>
-            </>
-          );
-          return <li key={row.value}>{filter ? <a href={`#/queries?${filter}=${encodeURIComponent(row.value)}`}>{content}</a> : <div>{content}</div>}</li>;
-        })}
-      </ul>
-      {rows.length > SHOWN && <button className="link" onClick={() => setOpen(!isOpen)}>{isOpen ? "কম দেখুন" : `আরও ${count(rows.length - SHOWN)}টা`}</button>}
-    </section>
-  );
-}

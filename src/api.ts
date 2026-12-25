@@ -129,14 +129,15 @@ export interface Account {
   passkeys: { id: string; name: string; host: string; created_at: string; used_at: string | null }[];
 }
 
-/** Asks again every `seconds`. Keeps the last data while it waits. */
-export function useData<T>(path: string, seconds: number) {
+/** Asks again every `seconds`, if there is a path. Keeps the last data while it waits. */
+export function useData<T>(path: string | null, seconds: number) {
   const [state, setState] = useState<{ path: string; data: T } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isMissing, setMissing] = useState(false);
   const [round, setRound] = useState(0);
   const reload = useCallback(() => setRound((round) => round + 1), []);
   useEffect(() => {
+    if (path === null) return;
     const abort = new AbortController();
     let timer: number | undefined;
     const load = async () => {
