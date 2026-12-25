@@ -49,6 +49,9 @@ nav {
 nav > div { display: contents; }
 nav small, nav .more { display: none; }
 nav a { display: grid; align-content: center; justify-items: center; gap: 2px; height: 56px; color: var(--soft); font-size: 12.5px; line-height: 1.2; white-space: nowrap; }
+.badge { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--bad); color: #fff; font-size: 12.5px; font-weight: 600; line-height: 1; }
+nav a { position: relative; }
+nav .badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; }
 nav a[aria-current] { color: var(--ink); font-weight: 600; }
 .top { display: flex; align-items: center; gap: 8px; min-height: 64px; padding: 10px 0; }
 .top :is(h1, h2) { margin-inline-end: auto; overflow-wrap: anywhere; }
@@ -150,7 +153,7 @@ label small { font-weight: 400; }
 .table .head { display: none; }
 .line { display: grid; gap: 0 12px; align-items: center; width: 100%; padding: 9px 0; border: 0; background: none; text-align: start; }
 button.line:hover, .row:is(a, button:enabled):hover { background: linear-gradient(var(--faint), var(--faint)); box-shadow: -8px 0 var(--faint), 8px 0 var(--faint); }
-.warns .row:hover { background: none; box-shadow: none; }
+.warns .row:is(a, button):hover { background: none; box-shadow: none; }
 .line .name { overflow-wrap: anywhere; }
 .line > :is(.when, .who, .by, .ms, .type, .why, .places, .codes) { color: var(--soft); font-size: 14px; }
 .line .ms, .places { text-align: end; white-space: nowrap; }
@@ -172,6 +175,15 @@ button.line:hover, .row:is(a, button:enabled):hover { background: linear-gradien
 .bans .name { font-weight: 550; }
 :is(.bans .name, .rows b a):hover { text-decoration: underline; text-underline-offset: 3px; }
 .bans .why:empty { display: none; }
+.past .line { grid-template: "name ms" "when when" / minmax(0, 1fr) auto; }
+.past .name { grid-area: name; }
+.past .name small { margin-inline-start: 8px; color: var(--soft); }
+.past .when { grid-area: when; }
+.past .ms { grid-area: ms; }
+.now .row { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 16px; align-items: center; gap: 2px 12px; padding: 10px 0; }
+.now .text { display: contents; }
+.now .text small { grid-area: 2 / 2 / auto / -1; }
+.now .for { color: var(--soft); font-size: 14px; line-height: 22px; white-space: nowrap; }
 .upstreams .line { grid-template: "name ms" "codes who" / minmax(0, 1fr) auto; gap: 4px 16px; }
 .upstreams .name { grid-area: name; }
 .upstreams .name small { display: block; color: var(--soft); }
@@ -357,6 +369,7 @@ dialog.find[open] { animation: none; }
   .tenants .line .pill { display: inline-flex; justify-self: start; }
   .bans :is(.line, .head) { grid-template: auto / minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) 84px; }
   .bans .why:empty { display: block; }
+  .past :is(.line, .head) { grid-template: auto / minmax(0, 1fr) 150px 90px; }
   .upstreams :is(.line, .head) { grid-template: auto / minmax(0, 1.2fr) minmax(0, 2fr) 110px 84px; }
   .upstreams .who { align-self: center; }
   .upstreams .who small { display: none; }
@@ -378,6 +391,7 @@ dialog.find[open] { animation: none; }
   nav a, nav .more { display: flex; align-items: center; justify-content: start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; font-size: 14.5px; color: #3a3f49; }
   nav a:hover { background: #eceef1; }
   nav a[aria-current] { background: #e4e7eb; }
+  nav .badge { position: static; margin-inline-start: auto; }
   nav .i { width: 18px; height: 18px; }
   header { position: fixed; inset: 0 auto auto 0; z-index: 4; width: 216px; display: block; padding: 16px 20px 0; background: none; border: 0; }
   .logo { display: block; line-height: 1.4; }

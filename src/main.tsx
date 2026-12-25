@@ -2,7 +2,8 @@ import "@fontsource-variable/anek-bangla";
 import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account";
-import { useData, type ServerStatus } from "./api";
+import { Alerts } from "./alerts";
+import { useData, type Alerts as AlertsData, type ServerStatus } from "./api";
 import { Bans } from "./bans";
 import { Client } from "./client";
 import { Dashboard } from "./dashboard";
@@ -19,12 +20,13 @@ import { System } from "./system";
 import { Tenants } from "./tenants";
 
 const GROUPS = [
-  ["দেখুন", [["", "home", "ড্যাশবোর্ড"], ["queries", "list", "Query"]]],
+  ["দেখুন", [["", "home", "ড্যাশবোর্ড"], ["queries", "list", "Query"], ["alerts", "bell", "Alert"]]],
   ["নিয়ন্ত্রণ", [["tenants", "users", "Tenant"], ["bans", "wall", "IP ban"], ["lists", "book", "তালিকা"]]],
   ["সেটআপ", [["system", "chip", "System"], ["servers", "server", "সার্ভার"], ["account", "user", "একাউন্ট"]]],
 ] as const;
 /** Smaller screens have these on a page of their own. */
 const MORE = {
+  alerts: "এখনকার ও আগের সমস্যা, Telegram",
   lists: "কোন নাম চলবে, কোনটা বন্ধ",
   system: "CPU, RAM, disk, network",
   servers: "Listener, upstream, সার্টিফিকেট",
@@ -36,6 +38,7 @@ const note = (path: string) => (MORE as Record<string, string>)[path];
 const WORDS: Record<string, string> = {
   "": "home dashboard হোম",
   queries: "log লগ",
+  alerts: "telegram notification সতর্কতা সমস্যা নোটিফিকেশন",
   lists: "blocklist allowlist bd ডোমেইন",
   system: "cpu ram load disk network os সিস্টেম",
   servers: "server upstream listener certificate সার্টিফিকেট",
@@ -60,6 +63,8 @@ function App() {
 function Panel({ address }: { address: string }) {
   const [page = "", search = ""] = useHash().replace(/^#\/?/, "").split("?", 2);
   const { data: server, error } = useData<ServerStatus>("status", 30);
+  const alerts = useData<AlertsData>("alerts", 30);
+  const trouble = alerts.data?.alerts.length ?? 0;
   const { host } = new URL(address);
   const [isFinding, setFinding] = useState(false);
   const ip = page === "client" ? new URLSearchParams(search).get("ip") : null;
@@ -89,13 +94,15 @@ function Panel({ address }: { address: string }) {
       </header>
       <main>
         {page === "menu" ? (
-          <Menu />
+          <Menu trouble={trouble} />
         ) : page === "queries" ? (
           <Queries search={search} />
         ) : ip ? (
           <Client key={ip} ip={ip} />
         ) : page === "tenants" ? (
           <Tenants places={server?.device_lock?.devices ?? null} search={search} />
+        ) : page === "alerts" ? (
+          <Alerts alerts={alerts} />
         ) : page === "bans" ? (
           <Bans />
         ) : page === "lists" ? (
@@ -115,11 +122,11 @@ function Panel({ address }: { address: string }) {
           <div key={title} role="group" aria-label={title}>
             <small>{title}</small>
             {pages.map(([path, icon, name]) => (
-              <a key={path} className={note(path) && "more"} href={`#/${path}`} aria-current={current(path)}><Icon name={icon} />{name}</a>
+              <a key={path} className={note(path) && "more"} href={`#/${path}`} aria-current={current(path)}><Icon name={icon} />{name}{path === "alerts" && <Badge count={trouble} />}</a>
             ))}
           </div>
         ))}
-        <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />মেনু</a>
+        <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />মেনু<Badge count={trouble} /></a>
       </nav>
       {isFinding && <Find pages={PAGES} onClose={() => setFinding(false)} />}
       <Toast />
@@ -127,12 +134,15 @@ function Panel({ address }: { address: string }) {
   );
 }
 
-const Menu = () => (
+/** How many alerts there are at the moment */
+const Badge = ({ count }: { count: number }) => count > 0 && <span className="badge" aria-label={`${count}টা alert চলছে`}>{count}</span>;
+
+const Menu = ({ trouble }: { trouble: number }) => (
   <>
     <div className="top"><h1>মেনু</h1></div>
     <ul className="panel list">
       {GROUPS.flatMap(([, pages]) => pages.map(([path, icon, name]) => note(path) && (
-        <li key={path}><Go href={`#/${path}`} icon={icon} title={name} note={note(path)!} /></li>
+        <li key={path}><Go href={`#/${path}`} icon={icon} title={name} note={note(path)!}>{path === "alerts" && <Badge count={trouble} />}</Go></li>
       )))}
       <li><button className="row" onClick={() => signOut()}><Icon name="out" /><b className="text">বের হোন</b></button></li>
     </ul>

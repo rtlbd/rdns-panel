@@ -124,6 +124,20 @@ export interface Ban {
   banned_at: string;
   expires_at: string | null;
 }
+export interface Alert {
+  id: string;
+  /** In English, as in the message */
+  text: string;
+  since: string;
+}
+export type PastAlert = Alert & { until: string };
+export interface Alerts {
+  alerts: Alert[];
+  /** The latest first, up to 100 */
+  past: PastAlert[];
+  /** `unused`: nothing was sent since the start. */
+  telegram: "ok" | "failing" | "unused" | "off";
+}
 export interface Account {
   name: string;
   totp: boolean;
