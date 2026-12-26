@@ -83,3 +83,23 @@ npm ci
 npm run dev                # with "http://localhost:5173" in origins
 npm run check && npm test
 ```
+
+## Releases
+
+1. Actions > Prepare release > Run workflow, and choose `patch`, `minor` or
+   `major`. This needs green tests on `main`. It opens a pull request that
+   changes the version in `package.json` and `package-lock.json`.
+2. Merge the pull request. After the tests, CI drafts a release with the list of
+   changes.
+3. Check the draft and publish it. This creates the Git tag.
+
+A release deploys nothing. To deploy one, or to go back to it:
+
+```sh
+git fetch --tags && git checkout v1.2.3
+npm ci && npm run deploy -- --domain panel.example.com
+```
+
+Once, in Settings > Actions > General, "Allow GitHub Actions to create and
+approve pull requests" has to be on. Otherwise the first step only gives a link
+to open the pull request.

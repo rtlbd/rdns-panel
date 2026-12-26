@@ -1,13 +1,20 @@
-# Only checks the panel. It is deployed by hand, see README.md.
+# Checks the panel, and drafts a release when main has a new version. It deploys
+# nothing, see README.md.
 name: CI
 
 on:
   push:
     branches: ['**']
   pull_request:
+  # Used by prepare-release.yml, as branches that a workflow pushes start nothing.
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+# One at a time on main, so that a version is only released once.
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main' || github.run_id }}
 
 jobs:
   test:
@@ -34,3 +41,29 @@ jobs:
         with:
           node-version: 22
       - run: npm audit
+
+  # Others see the release, and Git gets its tag, once someone publishes it.
+  draft:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [test, dependencies]
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          release="v$(jq -r .version package.json)"
+          if [ "$release" = v0.1.0 ]; then
+            echo "0.1.0 is from before there were releases"
+            exit
+          fi
+          releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxF "$release" <<< "$releases"; then
+            echo "there is a release $release already"
+            exit
+          fi
+          url=$(gh release create "$release" --draft --target "$GITHUB_SHA" --title "$release" --generate-notes)
+          echo "[Check and publish $release]($url)" >> "$GITHUB_STEP_SUMMARY"
