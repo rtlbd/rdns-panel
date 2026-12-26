@@ -138,6 +138,7 @@ label small { font-weight: 400; }
 .empty { padding: 20px 0; color: var(--soft); }
 .note { padding: 10px 0; color: var(--soft); font-size: 13.5px; }
 .problem { padding: 10px 13px; margin-bottom: 12px; border: 1px solid #efc1bd; border-radius: 8px; background: #fff6f5; color: var(--bad); overflow-wrap: anywhere; }
+.tools ~ .problem { margin-top: 12px; }
 .stale { opacity: 0.5; }
 .bad { color: var(--bad) !important; }
 .lu { display: block; padding: 10px 12px; border-radius: 8px; background: var(--faint); font: 13.5px/1.55 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
