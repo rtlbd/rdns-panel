@@ -38,6 +38,8 @@ interface Checked {
   list: string | null;
   rule: string | null;
   bd: { by: string; list: string | null; rule: string; route: string } | null;
+  /** Older servers don't say it. */
+  site_route?: string | null;
 }
 
 /** The same on several servers, where only what it is about is equal. */
@@ -421,6 +423,7 @@ function Check({ asked, onClose }: { asked: string; onClose: () => void }) {
   );
   const isBlocked = found.some(({ checked }) => checked.blocked);
   const isBd = found.some(({ checked }) => checked.bd);
+  const siteRoute = found.find(({ checked }) => checked.site_route)?.checked.site_route;
   return (
     <Sheet title="নাম যাচাই" onClose={onClose}>
       <form className="ask" onSubmit={submit}>
@@ -439,6 +442,7 @@ function Check({ asked, onClose }: { asked: string; onClose: () => void }) {
             {found.length === 1 ? <small className="soft">{why(found[0].checked)}</small> : (
               <dl className="kv">{found.map(({ server, checked }) => <div key={server.url}><dt>{nameOf(server.url)}</dt><dd>{why(checked)}</dd></div>)}</dl>
             )}
+            {siteRoute && <ul className="rows below"><li><Go icon="fork" title={`${siteRoute}-এর নিজের পথ আছে`} note="কোন সার্ভার দিয়ে যাচ্ছে দেখুন" onClick={() => void (window.location.hash = `#/routes?name=${encodeURIComponent(siteRoute)}`)} /></li></ul>}
           </>
         )}
       </div>

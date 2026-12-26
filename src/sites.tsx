@@ -1,0 +1,306 @@
+// Through which server each name goes, and which one takes over when that doesn't work.
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useEach } from "./api";
+import { everywhere, orGone, Unseen } from "./both";
+import { ago, count, ms } from "./format";
+import { Icon } from "./icons";
+import { Choice, Name, Problem, say, Sheet, Tabs, useWork } from "./parts";
+import { canUndo, currentOf, deadOf, DIRECT, isWrong, KIND, MOST_SERVERS, partsOf, STATE, stateOf, whyDown, writeServer, type Kind, type Route, type RouteServer } from "./routes";
+import { nameOf, send, useServer, type Server } from "./server";
+
+const PILL = { ok: "ok", backup: "inactive", down: "error", waiting: "", unused: "inactive" };
+const KINDS = [["plain", "SNI proxy"], ["socks", "SOCKS5"], ["http", "HTTP"], ["site", "সরাসরি"]] as const;
+
+const put = (name: string, servers: string[], note: string, to: Server) => send<Route>("POST", "site-routes", { name, servers, note }, to);
+const texts = (route: Route) => route.servers.map(({ server }) => server);
+
+export function Sites({ search }: { search: string }) {
+  const { url } = useServer();
+  const { here, isReady, reload } = useEach<{ routes: Route[] }>("site-routes", 10);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [tab, setTab] = useState<"all" | "wrong">("all");
+  const [text, setText] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Route | "new" | null>(null);
+  const work = useWork();
+  const asked = new URLSearchParams(search).get("name");
+  useEffect(() => setOpen(asked), [asked]);
+  // Only an SNI proxy has them, whichever server is shown elsewhere.
+  const known = here.filter(({ data }) => data);
+  const at = known.find(({ server }) => server.url === chosen) ?? known.find(({ server }) => server.url === url) ?? known[0];
+  if (!at) {
+    return (
+      <>
+        <div className="top"><h1>ডোমেইনের পথ</h1></div>
+        {isReady && here.length === 0 && <p className="empty">কোনো সার্ভারে এটা চালু নেই। Proxy সার্ভারে routedns-rs v0.6.0 বা তার পরের version আর কনফিগে [site-routes] লাগবে।</p>}
+        {here.length === 1 ? <Problem error={here[0]!.error} /> : <Unseen answers={here} />}
+      </>
+    );
+  }
+  const { server } = at;
+  const routes = at.data!.routes;
+  const wanted = text.trim().toLowerCase();
+  const found = routes.filter((route) => [route.name, route.note, ...texts(route)].join(" ").toLowerCase().includes(wanted));
+  const shown = tab === "all" ? found : found.filter(isWrong);
+  const current = routes.find(({ name }) => name === open);
+  const checkAll = async () => {
+    if (await work.run(() => send("POST", "site-routes/check", undefined, server))) say("সব সার্ভার এখনই দেখা হয়েছে");
+    reload();
+  };
+  const close = () => {
+    setOpen(null);
+    if (asked) window.location.replace("#/routes");
+  };
+  return (
+    <>
+      <div className="top">
+        <h1>ডোমেইনের পথ{known.length === 1 && server.url !== url && <small className="soft">{nameOf(server.url)}</small>}</h1>
+        {routes.length > 0 && <button className="btn short" aria-label="সব সার্ভার এখনই দেখুন" disabled={work.isBusy} onClick={() => void checkAll()}><Icon name="refresh" />{work.isBusy ? "দেখা হচ্ছে…" : "এখনই দেখুন"}</button>}
+        <button className="btn go" onClick={() => setEditing("new")}><Icon name="plus" />নতুন</button>
+      </div>
+      {known.length > 1 && <Tabs label="কোন সার্ভার" value={server.url} options={known.map(({ server: { url } }) => [url, nameOf(url)] as const)} onChange={setChosen} />}
+      <p className="hint">কোন ডোমেইন কোন সার্ভার দিয়ে যাবে। প্রথমটা না চললে নিজে থেকে পরেরটায় যায়, ঠিক হলে আবার প্রথমটায় ফেরে।</p>
+      <Problem error={work.error} />
+      {routes.length === 0 ? (
+        <p className="empty">এখনো কোনো ডোমেইনের আলাদা পথ নেই, তাই সব কনফিগের route দিয়ে যাচ্ছে।</p>
+      ) : (
+        <>
+          <div className="tools">
+            <input className="f" type="search" placeholder="ডোমেইন বা সার্ভার" aria-label="খুঁজুন" autoCapitalize="off" value={text} onChange={(event) => setText(event.target.value)} />
+            <Tabs label="কোনগুলো" value={tab} options={[["all", "সব"], ["wrong", "দেখা দরকার"]] as const} counts={{ all: found.length, wrong: found.filter(isWrong).length }} onChange={setTab} />
+          </div>
+          {shown.length === 0 ? <p className="empty">{tab === "wrong" && !wanted ? "সব ঠিক আছে।" : "এমন কিছু নেই।"}</p> : (
+            <div className="panel table sites">
+              <div className="head" aria-hidden="true"><span>ডোমেইন</span><span>এখন যাচ্ছে</span><span>ব্যাকআপ</span><span>অবস্থা</span></div>
+              <ul>{shown.map((route) => <li key={route.name}><Line route={route} onClick={() => setOpen(route.name)} /></li>)}</ul>
+            </div>
+          )}
+        </>
+      )}
+      {current && !editing && <Details key={current.name} route={current} all={routes} at={server} onClose={close} onEdit={() => setEditing(current)} onChange={reload} />}
+      {editing && (
+        <Edit
+          route={editing === "new" ? null : editing}
+          all={routes}
+          at={server}
+          onClose={() => setEditing(null)}
+          onChange={reload}
+          onDone={(route) => {
+            setEditing(null);
+            // It says there what is missing. Otherwise a sheet would only cover the way back.
+            setOpen(route.listed ? null : route.name);
+            reload();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Line({ route, onClick }: { route: Route; onClick: () => void }) {
+  const state = stateOf(route);
+  const now = currentOf(route);
+  const all = route.servers.length;
+  const dead = deadOf(route);
+  return (
+    <button className="line" onClick={onClick}>
+      <b className="name"><Name>{route.name}</Name></b>
+      <span className="now-at">{now ? <>{partsOf(now.server).address}{now.ms !== null && <small> {ms(now.ms)}</small>}</> : "–"}</span>
+      <span className="others-at">{all === 1 ? "ব্যাকআপ নেই" : dead > 0 ? <span className="bad">{count(all)}টার {count(dead)}টা বন্ধ</span> : `${count(all - 1)}টা ব্যাকআপ`}</span>
+      <span className={`pill ${PILL[state]}`}>{STATE[state]}</span>
+    </button>
+  );
+}
+
+/** A server in its place, with what can be done with it. */
+const Place = ({ number, server, children, note }: { number: number; server: string; children?: ReactNode; note?: ReactNode }) => {
+  const { kind, address, hasLogin } = partsOf(server);
+  return (
+    <>
+      <i className="number">{count(number)}</i>
+      <span className="text">
+        <b>{address}</b>
+        <small>{KIND[kind]}{hasLogin && ", লগিন আছে"}{note}</small>
+      </span>
+      {children}
+    </>
+  );
+};
+
+const health = ({ server, up, ms: time, error, checked_at }: RouteServer) =>
+  up === false ? <span className="bad">, {whyDown(error)}</span>
+    : up ? `, ${ms(time)}`
+      : server === DIRECT || !checked_at ? "" : ", এখনো জানা নেই";
+
+function Details({ route, all, at, onClose, onEdit, onChange }: { route: Route; all: Route[]; at: Server; onClose: () => void; onEdit: () => void; onChange: () => void }) {
+  const { error, isBusy, run } = useWork();
+  const [isSure, setSure] = useState(false);
+  const { name, servers, note, since, listed } = route;
+  const state = stateOf(route);
+  const before = texts(route);
+  const back = () => put(name, before, note, at).then(onChange);
+  const first = (server: string) => run(async () => {
+    await put(name, [server, ...before.filter((one) => one !== server)], note, at);
+    say(`${name} এখন থেকে আগে ${partsOf(server).address} দিয়ে যাবে`, back);
+    onChange();
+    onClose();
+  });
+  const isLosing = !canUndo(route, [], all);
+  const remove = async () => {
+    if (isLosing && !isSure) return setSure(true);
+    if (!(await run(() => orGone(send("DELETE", `site-routes/${encodeURIComponent(name)}`, undefined, at))))) return;
+    say(`${name}-এর পথ মোছা হয়েছে`, isLosing ? undefined : back);
+    onChange();
+    onClose();
+  };
+  const list = () => run(() => everywhere({
+    text: `${name} এখন BD ডোমেইনে`,
+    work: (to) => send("POST", "bd/names", { name, note }, to),
+    undo: (to) => orGone(send("DELETE", `bd/names/${encodeURIComponent(name)}`, undefined, to)),
+    onChange,
+  }).then(onClose));
+  return (
+    <Sheet over="ডোমেইনের পথ" title={name} onClose={onClose}>
+      <span className={`pill ${PILL[state]}`}>{state === "backup" ? `${count(servers.findIndex(({ current }) => current) + 1)} নম্বর সার্ভারে চলছে` : STATE[state]}</span>
+      {note && <p className="why">{note}</p>}
+      {!listed && (
+        <div className="unlisted">
+          <p>এই নাম BD ডোমেইনের তালিকায় নেই। তাই DNS একে proxy-তে পাঠায় না, আর এই পথও কাজে লাগে না।</p>
+          <button className="btn go" disabled={isBusy} onClick={() => void list()}>BD ডোমেইনে যোগ করুন</button>
+        </div>
+      )}
+      {state === "down" && <p className="problem below">কোনো সার্ভারে পৌঁছানো যাচ্ছে না, তাই এই ডোমেইন এখন চলছে না।</p>}
+      <ol className="order below">
+        {servers.map((one, index) => (
+          <li key={one.server} className={one.current ? "current" : one.up === false ? "dead" : ""}>
+            <Place number={index + 1} server={one.server} note={health(one)}>
+              {one.current ? <span className="pill ok">এখন এটা</span> : index > 0 && <button className="btn" disabled={isBusy} aria-label={`${partsOf(one.server).address} প্রথমে আনুন`} onClick={() => void first(one.server)}>প্রথমে আনুন</button>}
+            </Place>
+          </li>
+        ))}
+      </ol>
+      <p className="note">{servers.some(({ checked_at }) => checked_at) && `শেষ দেখা ${ago(servers.find(({ checked_at }) => checked_at)!.checked_at!)}। `}বদলালে শুধু নতুন সংযোগ নতুন পথে যায়।{since && ` শেষ বদল ${ago(since)}।`}</p>
+      <Problem error={error} />
+      <div className="foot">
+        {isSure && <p className="why">এখানকার proxy-র লগিন আর কোথাও রাখা নেই। আবার যোগ করতে হলে পাসওয়ার্ড নতুন করে লিখতে হবে।</p>}
+        <div className="acts">
+          {isSure ? <button className="btn" onClick={() => setSure(false)}>থাক</button> : <button className="btn kill" disabled={isBusy} onClick={() => void remove()}>মুছুন</button>}
+          {isSure ? <button className="btn sure" disabled={isBusy} onClick={() => void remove()}>হ্যাঁ, মুছুন</button> : <button className="btn go" disabled={isBusy} onClick={onEdit}>বদলান</button>}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function Edit({ route, all, at, onClose, onChange, onDone }: { route: Route | null; all: Route[]; at: Server; onClose: () => void; onChange: () => void; onDone: (route: Route) => void }) {
+  const [servers, setServers] = useState<string[]>(route ? texts(route) : []);
+  const [isAdding, setAdding] = useState(!route);
+  const [kind, setKind] = useState<Kind>("plain");
+  const [address, setAddress] = useState("");
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
+  const [wrong, setWrong] = useState<string | null>(null);
+  const { error, isBusy, submit } = useWork();
+  const isFull = servers.length >= MOST_SERVERS;
+  // Those of other names, with their logins
+  const used = [...new Set(all.flatMap(texts))].filter((server) => !servers.includes(server) && server !== DIRECT);
+  const including = (server: string) => {
+    if (servers.some((one) => partsOf(one).address === partsOf(server).address && partsOf(one).kind === partsOf(server).kind)) throw new Error("এই সার্ভার আগে থেকেই ক্রমে আছে।");
+    return [...servers, server];
+  };
+  const clear = (all: string[]) => {
+    setServers(all);
+    setAddress("");
+    setUser("");
+    setPassword("");
+    setWrong(null);
+    setAdding(false);
+  };
+  const written = () => including(kind === "site" ? DIRECT : writeServer(kind, address, user, password));
+  const add = (make: () => string[]) => {
+    try {
+      clear(make());
+    } catch (problem) {
+      setWrong((problem as Error).message);
+    }
+  };
+  const move = (index: number, to: number) => {
+    const next = [...servers];
+    next.splice(to, 0, ...next.splice(index, 1));
+    setServers(next);
+  };
+  const save = submit(async (field) => {
+    // Somebody may not have added the one that is written there.
+    const next = isAdding && (address.trim() || (kind === "site" && servers.length === 0)) ? written() : servers;
+    if (next.length === 0) throw new Error("অন্তত একটা সার্ভার দিন।");
+    const name = route?.name ?? field("name").trim();
+    if (!route && all.some((one) => one.name === `*.${name.replace(/^\*?\.?/, "").toLowerCase()}`)) throw new Error("এই ডোমেইনের পথ আগে থেকেই আছে। তালিকা থেকে খুলে বদলান।");
+    const saved = await put(name, next, field("note").trim(), at);
+    const undo = route ? canUndo(route, next, all) && (() => put(route.name, texts(route), route.note, at)) : () => orGone(send("DELETE", `site-routes/${encodeURIComponent(saved.name)}`, undefined, at));
+    say(`${saved.name}-এর পথ ${route ? "বদলেছে" : "যোগ হয়েছে"}`, undo ? () => undo().then(onChange) : undefined);
+    onDone(saved);
+  });
+  return (
+    <Sheet over={route ? "ডোমেইনের পথ" : ""} title={route ? route.name : "নতুন পথ"} onClose={onClose}>
+      <form className="stack" onSubmit={save}>
+        {!route && (
+          <label>
+            ডোমেইন
+            <input className="f" name="name" required placeholder="*.mybank.example" autoComplete="off" autoCapitalize="off" inputMode="url" spellCheck={false} />
+            <small className="soft">এই নাম আর তার নিচের সবকিছু ধরা হবে।</small>
+          </label>
+        )}
+        <div>
+          <b>কোন ক্রমে চেষ্টা করবে</b>
+          {servers.length === 0 && <p className="soft">আগে মূল সার্ভার দিন, তারপর ব্যাকআপ।</p>}
+          <ol className="order">
+            {servers.map((server, index) => (
+              <li key={server}>
+                <Place number={index + 1} server={server.replace(/\/\/.*@/, "//***@")}>
+                  {index > 0 && <button type="button" className="tool" aria-label={`${partsOf(server).address} উপরে তুলুন`} onClick={() => move(index, index - 1)}><Icon name="up" /></button>}
+                  <button type="button" className="tool" aria-label={`${partsOf(server).address} বাদ দিন`} onClick={() => setServers(servers.filter((one) => one !== server))}><Icon name="close" /></button>
+                </Place>
+              </li>
+            ))}
+          </ol>
+          {!isAdding && !isFull && <button type="button" className="btn" onClick={() => setAdding(true)}><Icon name="plus" />{servers.length > 0 ? "ব্যাকআপ সার্ভার" : "সার্ভার"}</button>}
+        </div>
+        {isAdding && !isFull && (
+          <div className="adding stack">
+            {used.length > 0 && (
+              <div className="used">
+                <small className="soft">আগে ব্যবহার করা</small>
+                {used.slice(0, 6).map((server) => <button key={server} type="button" className="btn" onClick={() => add(() => including(server))}>{partsOf(server).address}</button>)}
+              </div>
+            )}
+            <Choice label="সার্ভারের ধরন" name="kind" options={KINDS.filter(([value]) => value !== "site" || !servers.includes(DIRECT))} value={kind} onChange={(kind) => (setKind(kind), setWrong(null))} />
+            {kind === "site" ? <p className="soft">মাঝে কোনো সার্ভার ছাড়া proxy নিজেই সাইটে যাবে।</p> : (
+              <label>
+                IP আর port
+                <input className="f" value={address} onChange={(event) => setAddress(event.target.value)} placeholder={kind === "plain" ? "192.0.2.1:443" : "192.0.2.1:1080"} autoComplete="off" autoCapitalize="off" inputMode="url" spellCheck={false} />
+              </label>
+            )}
+            {(kind === "socks" || kind === "http") && (
+              <div className="pair">
+                <label>ইউজার (থাকলে)<input className="f" value={user} onChange={(event) => setUser(event.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} /></label>
+                <label>পাসওয়ার্ড<input className="f" type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" /></label>
+              </div>
+            )}
+            <Problem error={wrong} />
+            <div className="acts">
+              {servers.length > 0 && <button type="button" className="btn" onClick={() => clear(servers)}>থাক</button>}
+              <button type="button" className="btn" onClick={() => add(written)}>ক্রমে যোগ করুন</button>
+            </div>
+          </div>
+        )}
+        <label>
+          নোট (ঐচ্ছিক)
+          <input className="f" name="note" maxLength={200} defaultValue={route?.note} />
+        </label>
+        <Problem error={error} />
+        <button className="btn go" disabled={isBusy}>{isBusy ? "সার্ভারগুলো দেখা হচ্ছে…" : "রাখুন"}</button>
+      </form>
+    </Sheet>
+  );
+}
