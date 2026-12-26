@@ -29,7 +29,11 @@ Pages for parts that aren't in the configuration of routedns-rs say so.
 
 ## Setup
 
-1. Deploy the files to Cloudflare with `npm ci && npm run deploy`. Or let
+[These steps](https://github.com/rtlbd/routedns-rs/tree/main/examples/two-servers#১০-ওয়েব-প্যানেল),
+in Bengali, are for the example with two servers. In short:
+
+1. Deploy the files to Cloudflare with
+   `npm ci && npm run deploy -- --domain panel.example.com`. Or let
    Cloudflare build this repository, with the build command `npm run build` and
    the directory `dist`.
 2. Turn on the panel in routedns-rs, and allow its address:
