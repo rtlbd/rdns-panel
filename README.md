@@ -27,6 +27,19 @@ and pages.
 
 Pages for parts that aren't in the configuration of routedns-rs say so.
 
+## Several servers
+
+Click the name of the server at the top to add another one. Each has an account of
+its own, and only the browser knows them all: the servers don't talk to each other
+for this. Tenants, IP bans and lists are shown for all servers together, and
+suspending, banning and adding names changes all of them. The other pages show the
+chosen server.
+
+If a server is off, the panel says where the change wasn't made, and offers to try
+it again. It doesn't make it by itself later. The page then shows what isn't the
+same on all servers, and can settle it. Every server chooses its own routes, so
+these may differ.
+
 ## Setup
 
 [These steps](https://github.com/rtlbd/routedns-rs/tree/main/examples/two-servers#১০-ওয়েব-প্যানেল),
@@ -69,7 +82,7 @@ After losing the password, app or passkey, get a new setup code with
 `routedns-rs --reset-panel config.toml`.
 
 The browser keeps the session until the tab is closed, or for 30 days if that was
-chosen. It is only sent to the server that was entered. Queries and statistics
+chosen. Each session is only sent to its own server. Queries and statistics
 stay on that server.
 
 The files have no secrets. To hide the panel from others as well, put it behind

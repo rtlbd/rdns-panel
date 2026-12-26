@@ -1,4 +1,4 @@
-// The routedns-rs that this browser is signed in to, and requests to it.
+// The routedns-rs servers that this browser is signed in to, and requests to them.
 
 import { useSyncExternalStore } from "react";
 import { events } from "./events";
@@ -6,49 +6,102 @@ import { events } from "./events";
 export interface Server {
   /** Without a slash at the end */
   url: string;
-  token: string;
+  /** `null` once the session has ended */
+  token: string | null;
+}
+interface State {
+  servers: Server[];
+  /** The one that is shown */
+  url: string;
+  problem: string | null;
 }
 
 const KEY = "server";
-let problem: string | null = null;
-let server = stored();
-const listeners = new Set<() => void>();
-
-function stored(): Server | null {
+const LAST = "last-url";
+const readFrom = (storage: () => Storage, key: string) => {
   try {
-    const text = sessionStorage.getItem(KEY) ?? localStorage.getItem(KEY);
-    return text ? (JSON.parse(text) as Server) : null;
+    return storage().getItem(key);
   } catch {
     return null;
   }
-}
+};
 
-/** Also what the last user of this browser entered, to not type it again. */
-export function lastUrl(): string {
-  try {
-    return localStorage.getItem("last-url") ?? "";
-  } catch {
-    return "";
+/** Before there could be several, it was only one. */
+const parse = (text: string | null) => [JSON.parse(text ?? "[]") as Server | Server[]].flat();
+const sorted = (all: Server[]) => all.sort((a, b) => a.url.localeCompare(b.url));
+
+/** Those of this tab, and those that are kept. */
+function stored(): Server[] {
+  const found = new Map<string, Server>();
+  for (const storage of [() => sessionStorage, () => localStorage]) {
+    try {
+      for (const one of parse(readFrom(storage, KEY))) if (!found.get(one.url)?.token) found.set(one.url, one);
+    } catch {
+      // Then it's as if there was nothing.
+    }
   }
+  return sorted([...found.values()]);
 }
 
-function change(to: Server | null, why: string | null) {
-  server = to;
-  problem = why;
+let state: State = { servers: stored(), url: readFrom(() => sessionStorage, LAST) ?? readFrom(() => localStorage, LAST) ?? "", problem: null };
+const listeners = new Set<() => void>();
+
+function change(to: Partial<State>) {
+  state = { ...state, ...to };
   listeners.forEach((listener) => listener());
 }
 
-export function signOut(why: string | null = null) {
-  // Without a reason, the session still works. The server ends it by itself if
-  // this gets lost.
-  if (!why && server) call("DELETE", "account/session").catch(() => {});
+/** Puts it in place of the old one, or only takes that away. */
+function replace(url: string, server: Server | null, isKept = true): Server[] {
   try {
-    sessionStorage.removeItem(KEY);
-    localStorage.removeItem(KEY);
+    for (const [storage, isHere] of [[sessionStorage, !isKept], [localStorage, isKept]] as const) {
+      const rest = parse(storage.getItem(KEY)).filter((one) => one.url !== url);
+      storage.setItem(KEY, JSON.stringify(server && isHere ? [...rest, server] : rest));
+    }
   } catch {
-    // Then it wasn't stored either.
+    // It only lasts until the page is closed then.
   }
-  change(null, why);
+  return sorted([...state.servers.filter((one) => one.url !== url), ...(server ? [server] : [])]);
+}
+/** Without a session. It stays in the list, to not type it again. */
+const ended = (url: string) => replace(url, { url, token: null });
+
+function remember(url: string) {
+  try {
+    sessionStorage.setItem(LAST, url);
+    localStorage.setItem(LAST, url);
+  } catch {
+    // Then the first one is shown again next time.
+  }
+}
+
+const current = () => state.servers.find(({ url }) => url === state.url) ?? null;
+
+/** Shows another one. */
+export function switchTo(url: string) {
+  remember(url);
+  change({ url, problem: null });
+}
+
+const end = (server: Server | undefined) => {
+  // The server ends it by itself if this gets lost.
+  if (server?.token) call("DELETE", "account/session", undefined, server).catch(() => {});
+};
+
+/** Of all servers */
+export function signOut() {
+  for (const server of state.servers) {
+    end(server);
+    change({ servers: ended(server.url), problem: null });
+  }
+}
+
+/** Leaves a server out from now on. */
+export function forget(url: string) {
+  end(state.servers.find((one) => one.url === url));
+  const servers = replace(url, null);
+  change({ servers });
+  if (state.url === url) switchTo(servers[0]?.url ?? "");
 }
 
 /** Whether there is a routedns-rs with a panel, and if someone can sign in yet. */
@@ -61,17 +114,16 @@ export async function find(address: string): Promise<{ url: string; hasAccount: 
 /** What to do before someone is signed in, with a path that begins with `login`. */
 export const ask = <T>(url: string, path: string, body: object) => call<T>("POST", path, body, { url, token: null });
 
-/** `path` says how, and `body` has what it needs. */
+/**
+ * `path` says how, and `body` has what it needs. A server that is added while
+ * another one is shown doesn't replace it.
+ */
 export async function signIn(url: string, path: string, body: object, isKept: boolean) {
   const { token } = await ask<{ token: string }>(url, path, body);
-  const to = { url, token };
-  try {
-    localStorage.setItem("last-url", url);
-    (isKept ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(to));
-  } catch {
-    // It only lasts until the page is closed then.
-  }
-  change(to, null);
+  const isAdded = current()?.token && state.url !== url;
+  const servers = replace(url, { url, token }, isKept);
+  if (!isAdded) remember(url);
+  change({ servers, problem: null, ...(!isAdded && { url }) });
 }
 
 export function useServer() {
@@ -79,7 +131,18 @@ export function useServer() {
     listeners.add(listener);
     return () => void listeners.delete(listener);
   };
-  return { server: useSyncExternalStore(subscribe, () => server), problem };
+  const now = useSyncExternalStore(subscribe, () => state);
+  return { ...now, server: now.servers.find(({ url }) => url === now.url) ?? null };
+}
+
+export const allServers = () => state.servers;
+
+export const hostOf = (url: string) => url.replace(/^https?:\/\//, "");
+
+/** What people call it: `dns-api` of `dns-api.example.com`, unless another one starts the same. */
+export function nameOf(url: string, all: Server[] = state.servers): string {
+  const first = (url: string) => (/^[\d.:[\]]+(\/|$)|^localhost/.test(hostOf(url)) ? hostOf(url) : hostOf(url).split(".")[0]!);
+  return all.some((one) => one.url !== url && first(one.url) === first(url)) ? hostOf(url) : first(url);
 }
 
 export function parseAddress(text: string): string {
@@ -101,13 +164,23 @@ export class ApiError extends Error {
   }
 }
 
+/** There is no session, so somebody has to sign in first. */
+export class Ended extends Error {}
+
+/** It is off, or doesn't let this page in. */
+class Silent extends Error {}
+
+const isTimeout = (reason: unknown) => reason instanceof DOMException && reason.name === "TimeoutError";
+/** A server that is off may not even refuse. Browsers wait for minutes then. */
+const PATIENCE = 8_000;
+
 type To = { url: string; token: string | null };
 
 async function request(
   path: string,
-  { method = "GET", body, signal, to = server }: { method?: string; body?: object | undefined; signal?: AbortSignal | undefined; to?: To | null } = {},
+  { method = "GET", body, signal, to = current() }: { method?: string; body?: object | undefined; signal?: AbortSignal | undefined; to?: To | null } = {},
 ): Promise<Response> {
-  if (!to) throw new Error("আগে ঢুকতে হবে।");
+  if (!to) throw new Ended("আগে ঢুকতে হবে।");
   const response = await fetch(`${to.url}/api/v1/${path}`, {
     method,
     headers: {
@@ -119,8 +192,8 @@ async function request(
     credentials: "omit",
     signal: signal ?? null,
   }).catch((error: unknown) => {
-    if (signal?.aborted) throw error;
-    throw new Error(
+    if (signal?.aborted && !isTimeout(signal.reason)) throw error;
+    throw new Silent(
       `${to.url} থেকে উত্তর আসেনি। দেখুন সার্ভার চালু আছে কি না, আর তার [panel]-এর origins-এ ${window.location.origin} আছে কি না।`,
     );
   });
@@ -128,8 +201,11 @@ async function request(
   const text = ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
   if (response.status === 401 && to.token) {
     const why = "সময় শেষ, তাই আবার ঢুকতে হবে।";
-    if (to === server) signOut(why);
-    throw new Error(why);
+    // Somebody may have signed in again since it was sent.
+    if (state.servers.some(({ url, token }) => url === to.url && token === to.token)) {
+      change({ servers: ended(to.url), ...(to.url === state.url && { problem: why }) });
+    }
+    throw new Ended(why);
   }
   throw new ApiError(translate(text) ?? `সার্ভার ${response.status} উত্তর দিয়েছে।`, response.status, text ?? "");
 }
@@ -164,11 +240,24 @@ async function read<T>(response: Response): Promise<T> {
   return (await response.json()) as T;
 }
 
-export const get = async <T>(path: string, signal?: AbortSignal) => read<T>(await request(path, { signal }));
+/** Fails soon if the server is off, before something is sent to it that takes a while. */
+export async function reach(to: Server) {
+  const response = await request("login", { to: { url: to.url, token: null }, signal: AbortSignal.timeout(PATIENCE) });
+  // An answer that nobody reads keeps its connection busy.
+  await response.text();
+}
+
+/** Like `get`, but doesn't wait for long. */
+export const getSoon = <T>(path: string, signal: AbortSignal, to: Server) => get<T>(path, AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]), to);
+
+export const get = async <T>(path: string, signal?: AbortSignal, to?: To) => read<T>(await request(path, { signal, ...(to && { to }) }));
 
 export function message(problem: unknown): string {
   return problem instanceof Error ? problem.message : String(problem);
 }
+
+/** For where the name of the server is next to it */
+export const brief = (problem: unknown) => (problem instanceof Silent ? "সাড়া দিচ্ছে না" : message(problem));
 
 /** The server says something every 15 seconds. */
 const SILENCE = 40_000;

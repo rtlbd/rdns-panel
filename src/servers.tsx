@@ -1,26 +1,31 @@
 import { useData, type ServerStatus, type Stats, type Upstream } from "./api";
 import { count, duration, ms, share } from "./format";
 import { Links } from "./links";
+import { Icon } from "./icons";
 import { Problem } from "./parts";
+import { forget, hostOf, nameOf } from "./server";
+import { ServerList, type Known } from "./switch";
 
 const sum = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0);
 const list = (values: Record<string, number>) =>
   Object.entries(values).sort(([, a], [, b]) => b - a).map(([name, value]) => `${name} ${count(value)}`).join(", ");
 
-export function Servers({ server, host }: { server: ServerStatus | null; host: string }) {
+export function Servers({ server, address, known }: { server: ServerStatus | null; address: string; known: Known }) {
   const { data, error } = useData<{ upstreams: Upstream[] }>("upstreams", 10);
   const { data: stats } = useData<Stats>("stats?hours=1&top=100", 10);
   const recent = new Map(stats?.top.upstreams.map((row) => [row.value, row]));
   return (
     <>
       <div className="top"><h1>সার্ভার</h1></div>
+      <section className="panel"><ServerList current={address} known={known} /></section>
+      <h2 className="sub">{nameOf(address)}</h2>
       <Problem error={error} />
       {server && (
         <div className="settings">
           <section>
-            <h2>{host}</h2>
+            <h2>অবস্থা</h2>
             <dl className="kv">
-              <div><dt>অবস্থা</dt><dd><span className={`pill ${error ? "error" : "ok"}`}>{error ? "সাড়া নেই" : "চালু"}</span></dd></div>
+              <div><dt>ঠিকানা</dt><dd>{hostOf(address)}</dd></div>
               <div><dt>চলছে</dt><dd>{duration((Date.now() - Date.parse(server.started_at)) / 1000)}</dd></div>
               <div><dt>routedns-rs</dt><dd>{server.version}</dd></div>
               <div><dt>খোলা সংযোগ</dt><dd>{count(server.connections)}</dd></div>
@@ -71,6 +76,7 @@ export function Servers({ server, host }: { server: ServerStatus | null; host: s
         </div>
       )}
       {data?.upstreams.length === 0 && <p className="empty">কনফিগে কোনো upstream নেই</p>}
+      {known.status.length > 1 && <button className="btn kill more" onClick={() => forget(address)}><Icon name="close" />{nameOf(address)} প্যানেল থেকে সরান</button>}
     </>
   );
 }

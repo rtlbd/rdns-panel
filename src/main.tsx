@@ -3,8 +3,9 @@ import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account";
 import { Alerts } from "./alerts";
-import { useData, type Alerts as AlertsData, type ServerStatus } from "./api";
+import { useEach, type Alerts as AlertsData, type ServerStatus } from "./api";
 import { Bans } from "./bans";
+import { forgetHalf, HalfDone } from "./both";
 import { Client } from "./client";
 import { Dashboard } from "./dashboard";
 import { Diagnose } from "./diagnose";
@@ -15,9 +16,10 @@ import { Login } from "./login";
 import { Queries } from "./queries";
 import { Go, Toast } from "./parts";
 import { Proxy } from "./proxy";
-import { signOut, useServer } from "./server";
+import { nameOf, signOut, switchTo, useServer } from "./server";
 import { Servers } from "./servers";
 import "./style.css";
+import { Switch, trouble as troubleOf } from "./switch";
 import { System } from "./system";
 import { Tenants } from "./tenants";
 
@@ -61,17 +63,32 @@ function useHash(): string {
 }
 
 function App() {
-  const { server, problem } = useServer();
+  const { servers, server, url, problem } = useServer();
+  const isOut = !servers.some(({ token }) => token);
+  useEffect(() => {
+    if (isOut) forgetHalf();
+  }, [isOut]);
   // Nothing of one server should stay for the next.
-  return server ? <Panel key={server.url} address={server.url} /> : <Login problem={problem} />;
+  return server?.token ? <Panel key={url} address={url} /> : <Login key={url} address={url} problem={problem} others={servers.filter((one) => one.token)} onSwitch={switchTo} />;
 }
 
 function Panel({ address }: { address: string }) {
   const [page = "", search = ""] = useHash().replace(/^#\/?/, "").split("?", 2);
-  const { data: server, error } = useData<ServerStatus>("status", 30);
-  const alerts = useData<AlertsData>("alerts", 30);
+  const states = useEach<ServerStatus>("status", 30);
+  const warnings = useEach<AlertsData>("alerts", 30);
+  const known = { status: states.all, alerts: warnings.all };
+  const isCurrent = (one: { server: { url: string } }) => one.server.url === address;
+  const server = states.all.find(isCurrent)?.data ?? null;
+  const error = states.all.find(isCurrent)?.error ?? null;
+  const alerts = { ...(warnings.all.find(isCurrent) ?? { data: null, error: null, isMissing: false }), reload: warnings.reload };
   const trouble = alerts.data?.alerts.length ?? 0;
-  const { host } = new URL(address);
+  /** Of those that aren't shown */
+  const others = states.all.filter((one) => !isCurrent(one)).flatMap(({ server: { url } }) => {
+    const wrong = troubleOf(url, known);
+    return wrong ? [{ url, name: nameOf(url), ...wrong }] : [];
+  });
+  const name = nameOf(address);
+  const [isSwitching, setSwitching] = useState(false);
   const [isFinding, setFinding] = useState(false);
   const ip = page === "client" ? new URLSearchParams(search).get("ip") : null;
   useEffect(() => {
@@ -93,9 +110,10 @@ function Panel({ address }: { address: string }) {
     <div className="app">
       <header>
         <a className="logo" href="#/">rdns-panel</a>
-        <p className="host" aria-label={`সার্ভার ${host}, ${error ? "সাড়া নেই" : "চালু"}`}>
-          <i className={error ? "dot bad" : "dot"} /><span>{host}</span>
-        </p>
+        <button className="host" aria-haspopup="dialog" aria-label={`সার্ভার ${name}, ${error ? "সাড়া নেই" : "চালু"}। বদলান`} onClick={() => setSwitching(true)}>
+          <i className={error ? "dot bad" : "dot"} /><span>{name}</span><Icon name="down" />
+          {others.length > 0 && <b className="badge" aria-label="অন্য সার্ভারে সমস্যা">!</b>}
+        </button>
         <button className="tool seek" onClick={() => setFinding(true)}><Icon name="search" /><span>খুঁজুন</span><kbd aria-hidden="true">/</kbd></button>
       </header>
       <main>
@@ -106,7 +124,7 @@ function Panel({ address }: { address: string }) {
         ) : ip ? (
           <Client key={ip} ip={ip} />
         ) : page === "tenants" ? (
-          <Tenants places={server?.device_lock?.devices ?? null} search={search} />
+          <Tenants search={search} />
         ) : page === "alerts" ? (
           <Alerts alerts={alerts} />
         ) : page === "bans" ? (
@@ -122,9 +140,9 @@ function Panel({ address }: { address: string }) {
         ) : page === "system" ? (
           <System />
         ) : page === "servers" ? (
-          <Servers server={server} host={host} />
+          <Servers server={server} address={address} known={known} />
         ) : (
-          <Dashboard server={server} />
+          <Dashboard server={server} others={others} />
         )}
       </main>
       <nav aria-label="পাতা">
@@ -139,6 +157,8 @@ function Panel({ address }: { address: string }) {
         <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />মেনু<Badge count={trouble} /></a>
       </nav>
       {isFinding && <Find pages={PAGES} onClose={() => setFinding(false)} />}
+      {isSwitching && <Switch current={address} known={known} onClose={() => setSwitching(false)} />}
+      <HalfDone />
       <Toast />
     </div>
   );

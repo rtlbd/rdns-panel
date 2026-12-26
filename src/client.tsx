@@ -1,9 +1,10 @@
 // One address that sends queries: what it asked for, and whether it may.
 
 import { useMemo, useState } from "react";
-import { useData, type Ban, type Query, type Stats } from "./api";
-import { BanSheet, unban } from "./bans";
-import { count, day, duration, ms, share, short } from "./format";
+import { useData, useEach, type Ban, type Query, type Stats } from "./api";
+import { BanSheet, left, shared, unban } from "./bans";
+import { only } from "./both";
+import { count, day, ms, share, short } from "./format";
 import { Icon } from "./icons";
 import { Figures, Problem, Text, useWork } from "./parts";
 import { statistics } from "./periods";
@@ -19,10 +20,11 @@ export function Client({ ip }: { ip: string }) {
   const [metric, setMetric] = useState<Metric>("queries");
   const [isBanning, setBanning] = useState(false);
   const { data, error } = useData<{ queries: Query[]; next: number | null }>(`queries?limit=${MOST}&${of}`, 30);
-  const bans = useData<{ bans: Ban[] }>("bans", 30);
+  const bans = useEach<{ bans: Ban[] }>("bans", 30);
   const work = useWork();
   const stats = useMemo(() => data && data.queries.length > 0 ? statistics(data.queries, Date.now() / 1000) : null, [data]);
-  const ban = bans.data?.bans.find((one) => one.ip === ip);
+  const ban = shared(bans.here).find((one) => one.ip === ip);
+  const isAll = ban?.lacks.length === 0;
   const tables: Tables[] = [
     [["names", "নাম", "queries", `queries?${of}&name`], ["blocked_names", "Block হওয়া নাম", "blocked", `queries?${of}&status=blocked&name`]],
     [["tenants", "Tenant", "queries", "tenants?code"], ["types", "ধরন", "queries", `queries?${of}&type`], ["status", "ফল", "queries", `queries?${of}&status`]],
@@ -31,13 +33,13 @@ export function Client({ ip }: { ip: string }) {
     <>
       <div className="top">
         <h1><small className="soft">Client</small>{ip}</h1>
-        {bans.data && !ban && <button className="btn kill" onClick={() => setBanning(true)}><Icon name="wall" />Ban করুন</button>}
+        {bans.here.some(({ data }) => data) && !isAll && <button className="btn kill" onClick={() => setBanning(true)}><Icon name="wall" />Ban করুন</button>}
       </div>
       <Problem error={error ?? work.error} />
       {ban && (
         <div className="warns">
           <div className="row">
-            <Text icon="wall" title="Ban আছে" note={[ban.reason, ban.expires_at ? `${duration(Math.max((Date.parse(ban.expires_at) - Date.now()) / 1000, 60))} বাকি` : "স্থায়ী"].filter(Boolean).join(", ")} />
+            <Text icon="wall" title={isAll ? "Ban আছে" : `Ban আছে, ${only(ban.has)}`} note={[ban.reason, left(ban)].filter(Boolean).join(", ")} />
             <button className="btn" disabled={work.isBusy} onClick={() => void work.run(() => unban(ban, bans.reload))}>Unban</button>
           </div>
         </div>
@@ -58,7 +60,7 @@ export function Client({ ip }: { ip: string }) {
           <QueryTable queries={data.queries.slice(0, 10)} />
         </>
       )}
-      {isBanning && <BanSheet ip={ip} onClose={() => setBanning(false)} onDone={() => (setBanning(false), bans.reload())} />}
+      {isBanning && <BanSheet ip={ip} at={bans.here.map(({ server }) => server)} onClose={() => setBanning(false)} onChange={bans.reload} />}
     </>
   );
 }

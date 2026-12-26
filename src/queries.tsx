@@ -43,7 +43,7 @@ export function Queries({ search }: { search: string }) {
       )}
       {filter.get("client") && <a className="link" href={`#/client?ip=${encodeURIComponent(filter.get("client")!)}`}>{filter.get("client")}-এর হিসাব ও ban</a>}
       <Problem error={error} />
-      {lost > 0 && <p className="problem">এত দ্রুত আসছে যে {count(lost)}টা query দেখানো যায়নি।</p>}
+      {lost > 0 && <p className="note">এত দ্রুত আসছে যে {count(lost)}টা query দেখানো যায়নি।</p>}
       {queries && queries.length > 0 && <QueryTable queries={queries} />}
       {queries?.length === 0 && (
         <p className="empty">{/^[\d.]+$/.test(text) ? "এমন কিছু নেই। IP হলে পুরোটা লিখুন।" : "এমন কোনো query নেই।"}</p>

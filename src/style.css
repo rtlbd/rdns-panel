@@ -35,7 +35,10 @@ button { cursor: pointer; }
 header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; padding: calc(4px + env(safe-area-inset-top)) calc(var(--side) - 12px) 4px var(--side); background: #fff; border-bottom: 1px solid var(--line); }
 .logo { flex: none; font-weight: 650; font-size: 16px; line-height: 44px; }
 .host { display: flex; align-items: center; gap: 7px; min-height: 44px; margin-inline-end: auto; color: var(--soft); font-size: 14.5px; }
-.host::before { content: "/"; margin-inline-start: 9px; color: var(--edge); }
+.host { padding: 0 4px; margin-inline-start: 4px; border: 0; border-radius: 8px; background: none; }
+.host::before { content: "/"; margin-inline-end: 2px; color: var(--edge); }
+.host .i { width: 15px; height: 15px; }
+.host .badge { min-width: 18px; height: 18px; padding: 0; }
 .host span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seek :is(span, kbd) { display: none; }
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #12a564; }
@@ -135,6 +138,7 @@ label small { font-weight: 400; }
 .empty { padding: 20px 0; color: var(--soft); }
 .note { padding: 10px 0; color: var(--soft); font-size: 13.5px; }
 .problem { padding: 10px 13px; margin-bottom: 12px; border: 1px solid #efc1bd; border-radius: 8px; background: #fff6f5; color: var(--bad); overflow-wrap: anywhere; }
+.tools ~ .problem { margin-top: 12px; }
 .stale { opacity: 0.5; }
 .bad { color: var(--bad) !important; }
 .lu { display: block; padding: 10px 12px; border-radius: 8px; background: var(--faint); font: 13.5px/1.55 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
@@ -228,6 +232,21 @@ button.line:hover, .row:is(a, button:enabled):hover { background: linear-gradien
 .ask.naming { padding-bottom: 12px; }
 dialog .link { margin-top: -10px; }
 .links .pill { flex: none; }
+
+/* Several servers */
+.only-on { color: var(--warn) !important; font-weight: 400; }
+b .only-on, .name .only-on { display: block; }
+.at { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--faint); font-size: 14.5px; }
+.at .i { width: 18px; height: 18px; color: var(--soft); }
+.servers .is { flex: none; max-width: 45%; color: var(--soft); font-size: 14px; text-align: end; }
+.servers .is.wrong { color: var(--bad); }
+.where-done { border-bottom: 1px solid var(--line); }
+.where-done .btn { flex: none; }
+.differ li { padding: 12px 0; }
+.differ small { display: block; padding-bottom: 8px; color: var(--soft); }
+.each { border-bottom: 1px solid var(--line); }
+.row.small { min-height: 50px; }
+.kv dd .when { display: block; color: var(--soft); }
 
 /* Dashboard */
 .ranges { display: flex; gap: 10px; }
@@ -349,12 +368,14 @@ dialog.find[open] { animation: none; }
 .toast button { min-height: 40px; border: 0; background: none; color: #a9c0ff; font-weight: 600; }
 
 /* Buttons of a sheet stay in view, unless they would take most of it. */
-@media (min-height: 560px) { .foot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); } }
+@media (min-height: 560px) { .foot { position: sticky; bottom: 0; } }
 
 @media (max-width: 359px) {
   .tabs { padding: 0 calc(var(--side) - 7px); }
   .tabs button { padding: 0 7px; font-size: 14px; }
   .tabs small { display: none; }
+  .top .live { font-size: 13.5px; margin: 0; }
+  .top .btn.short { width: 44px; padding: 0; font-size: 0; }
   .figs b { font-size: 17px; }
   .figs button { padding-inline-start: 8px; }
 }
@@ -441,7 +462,7 @@ dialog.find[open] { animation: none; }
   nav .i { width: 18px; height: 18px; }
   header { position: fixed; inset: 0 auto auto 0; z-index: 4; width: 216px; display: block; padding: 16px 20px 0; background: none; border: 0; }
   .logo { display: block; line-height: 1.4; }
-  .host { min-height: 28px; }
+  .host { min-height: 36px; margin: 0 0 0 -4px; max-width: 100%; }
   .host::before { content: none; }
   .seek { display: flex; align-items: center; gap: 8px; width: 196px; height: 36px; margin: 8px 0 0 -10px; padding: 0 10px; border: 1px solid var(--edge); background: #fff; font-size: 14.5px; }
   .seek :is(span, kbd) { display: block; }

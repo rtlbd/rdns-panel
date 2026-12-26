@@ -3,9 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { useData, type Ban, type Diagnosis, type ServerStatus, type Tenant } from "./api";
 import { unban } from "./bans";
+import { everywhere } from "./both";
 import { ago, count, date } from "./format";
 import { Icon } from "./icons";
-import { Problem, say, TENANT, useWork } from "./parts";
+import { Problem, TENANT, useWork } from "./parts";
 import { GiveSheet } from "./proxy";
 import { send } from "./server";
 
@@ -47,9 +48,7 @@ export function Diagnose({ search }: { search: string }) {
       reload();
     }),
     unsuspend: () => void work.run(async () => {
-      await send("POST", `tenants/${code}/unsuspend`);
-      say(`${code} আবার চালু`);
-      reload();
+      await everywhere({ text: `${code} আবার চালু`, work: (to) => send("POST", `tenants/${code}/unsuspend`, undefined, to), onChange: reload });
     }),
     give: (ip: string) => setGiving(ip),
   };

@@ -19,7 +19,7 @@ const TELEGRAM = {
 /** At least a minute */
 const took = (since: string, until: string | number) => duration(Math.max((new Date(until).getTime() - Date.parse(since)) / 1000, 60));
 
-export function Alerts({ alerts: { data, error, isMissing, reload } }: { alerts: ReturnType<typeof useData<Data>> }) {
+export function Alerts({ alerts: { data, error, isMissing, reload } }: { alerts: Pick<ReturnType<typeof useData<Data>>, "data" | "error" | "isMissing" | "reload"> }) {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<PastAlert | null>(null);
   const work = useWork();

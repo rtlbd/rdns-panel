@@ -1,12 +1,41 @@
 import { useEffect, useState } from "react";
-import { Problem, useWork } from "./parts";
-import { ApiError, find, lastUrl, signIn } from "./server";
+import { Problem, Sheet, useWork } from "./parts";
+import { ApiError, find, forget, hostOf, signIn, type Server } from "./server";
 import { hasPasskeys, signInWithPasskey } from "./webauthn";
 
 type Step = "address" | "login" | "setup";
 
-export function Login({ problem }: { problem: string | null }) {
-  const [url, setUrl] = useState(lastUrl);
+/** `others` are servers that can be shown without signing in here. */
+export function Login({ address, problem, others, onSwitch }: { address: string; problem: string | null; others: Server[]; onSwitch: (url: string) => void }) {
+  return (
+    <section className="login">
+      <div className="stack">
+        <div>
+          <h1>rdns-panel</h1>
+          <p className="soft">শুধু এডমিনের জন্য</p>
+        </div>
+        <Steps address={address} problem={problem} />
+        {others.map(({ url }) => <button key={url} className="btn" onClick={() => onSwitch(url)}>{hostOf(url)} দেখুন</button>)}
+      </div>
+    </section>
+  );
+}
+
+/** Signs in to one more server, while another one is shown. */
+export function Entry({ url = "", onClose, onDone }: { url?: string; onClose: () => void; onDone: () => void }) {
+  return (
+    <Sheet title={url ? "আবার ঢুকুন" : "সার্ভার যোগ করুন"} onClose={onClose}>
+      <div className="stack">
+        {!url && <p className="soft">প্রতিটা সার্ভারের একাউন্ট আলাদা। যোগ করলে suspend, ban আর BD ডোমেইন একবারেই সব সার্ভারে হবে।</p>}
+        <Steps address={url} problem={null} onDone={onDone} />
+        {url && <button className="btn kill" onClick={() => (forget(url), onClose())}>প্যানেল থেকে সরান</button>}
+      </div>
+    </Sheet>
+  );
+}
+
+function Steps({ address, problem, onDone }: { address: string; problem: string | null; onDone?: () => void }) {
+  const [url, setUrl] = useState(address);
   const [step, setStep] = useState<Step>(url ? "login" : "address");
   const { error, isBusy, run, submit } = useWork();
   const connect = async (address: string) => {
@@ -19,39 +48,38 @@ export function Login({ problem }: { problem: string | null }) {
     if (url) void run(() => connect(url));
   }, []);
   return (
-    <section className="login">
-      <div className="stack">
-        <div>
-          <h1>rdns-panel</h1>
-          <p className="soft">শুধু এডমিনের জন্য</p>
-        </div>
-        <Problem error={error ?? problem} />
-        {step === "address" ? (
-          <form className="stack" onSubmit={submit((field) => connect(field("address")))}>
-            <label>
-              সার্ভারের ঠিকানা
-              <input className="f" name="address" required defaultValue={url} placeholder="dns-api.example.com" autoComplete="url" autoCapitalize="off" inputMode="url" spellCheck={false} />
-            </label>
-            <button className="btn go" disabled={isBusy}>{isBusy ? "খোঁজা হচ্ছে…" : "এগিয়ে যান"}</button>
-          </form>
-        ) : (
-          <>
-            <p className="where">
-              <span>{url.replace(/^https?:\/\//, "")}</span>
-              <button className="link" onClick={() => setStep("address")}>বদলান</button>
-            </p>
-            {step === "login" ? <Password url={url} /> : <Setup url={url} />}
-            <button className="link" onClick={() => setStep(step === "login" ? "setup" : "login")}>
-              {step === "login" ? "পাসওয়ার্ড বা কোড হারিয়েছে?" : "একাউন্ট আগে থেকেই আছে"}
-            </button>
-          </>
-        )}
-      </div>
-    </section>
+    <>
+      <Problem error={error ?? problem} />
+      {step === "address" ? (
+        <form className="stack" onSubmit={submit((field) => connect(field("address")))}>
+          <label>
+            সার্ভারের ঠিকানা
+            <input className="f" name="address" required defaultValue={url} placeholder="dns-api.example.com" autoComplete="url" autoCapitalize="off" inputMode="url" spellCheck={false} />
+          </label>
+          <button className="btn go" disabled={isBusy}>{isBusy ? "খোঁজা হচ্ছে…" : "এগিয়ে যান"}</button>
+        </form>
+      ) : (
+        <>
+          <p className="where">
+            <span>{hostOf(url)}</span>
+            <button className="link" onClick={() => setStep("address")}>বদলান</button>
+          </p>
+          {step === "login" ? <Password url={url} onDone={onDone} /> : <Setup url={url} onDone={onDone} />}
+          <button className="link" onClick={() => setStep(step === "login" ? "setup" : "login")}>
+            {step === "login" ? "পাসওয়ার্ড বা কোড হারিয়েছে?" : "একাউন্ট আগে থেকেই আছে"}
+          </button>
+        </>
+      )}
+    </>
   );
 }
 
-function Password({ url }: { url: string }) {
+interface Props {
+  url: string;
+  onDone: (() => void) | undefined;
+}
+
+function Password({ url, onDone }: Props) {
   const [needsCode, setNeedsCode] = useState(false);
   const [keep, setKeep] = useState(false);
   const { error, isBusy, run, submit } = useWork();
@@ -60,6 +88,7 @@ function Password({ url }: { url: string }) {
     const body = { name: field("name"), password: field("password"), keep, ...(code && { code }) };
     try {
       await signIn(url, "login", body, keep);
+      onDone?.();
     } catch (problem) {
       if (!(problem instanceof ApiError) || problem.code !== "code needed") throw problem;
       setNeedsCode(true);
@@ -88,18 +117,19 @@ function Password({ url }: { url: string }) {
       </label>
       <button className="btn go" disabled={isBusy}>{isBusy ? "ঢুকছে…" : "ঢুকুন"}</button>
       {hasPasskeys && (
-        <button type="button" className="btn" disabled={isBusy} onClick={() => void run(() => signInWithPasskey(url, keep))}>Passkey দিয়ে ঢুকুন</button>
+        <button type="button" className="btn" disabled={isBusy} onClick={() => void run(() => signInWithPasskey(url, keep).then(onDone))}>Passkey দিয়ে ঢুকুন</button>
       )}
     </form>
   );
 }
 
-function Setup({ url }: { url: string }) {
+function Setup({ url, onDone }: Props) {
   const { error, isBusy, submit } = useWork();
   const create = submit(async (field) => {
     if (field("password") !== field("again")) throw new Error("দুইবার একই পাসওয়ার্ড লেখা হয়নি।");
     const body = { setup_code: field("setup"), name: field("name"), password: field("password") };
     await signIn(url, "login/setup", body, false);
+    onDone?.();
   });
   return (
     <form className="stack" onSubmit={create}>

@@ -4,11 +4,20 @@ import { count, day, ms, share, short } from "./format";
 import type { IconName } from "./icons";
 import { Figures, Go, Problem } from "./parts";
 import { compare } from "./periods";
+import { switchTo } from "./server";
 import { Ranges, useHours } from "./ranges";
 import { Top, type Tables } from "./top";
 import { Traffic, type Metric } from "./traffic";
 
-export function Dashboard({ server }: { server: ServerStatus | null }) {
+/** A server that isn't shown, and what is wrong with it */
+interface Other {
+  url: string;
+  name: string;
+  text: string;
+  alerts: number;
+}
+
+export function Dashboard({ server, others }: { server: ServerStatus | null; others: Other[] }) {
   const [hours, setHours] = useHours();
   const [metric, setMetric] = useState<Metric>("queries");
   const { data: stats, error, isStale } = useData<Stats>(`stats?hours=${hours}&top=10`, hours > 24 ? 60 : 10);
@@ -17,7 +26,14 @@ export function Dashboard({ server }: { server: ServerStatus | null }) {
   const twice = useData<Stats>(hours <= 360 ? `stats?hours=${2 * hours}&top=1` : null, 60);
   const before = stats && twice.data && !isStale && !twice.isStale ? compare(stats, twice.data) : null;
   const total = stats?.total;
-  const problems = stats ? findProblems(server, stats, upstreams?.upstreams ?? []) : [];
+  const look = ({ url, alerts }: Other) => {
+    window.location.hash = alerts > 0 ? "#/alerts" : "#/";
+    switchTo(url);
+  };
+  const problems = [
+    ...others.map((other): Shown => ({ onClick: () => look(other), icon: "server", title: `${other.name}: ${other.text}`, note: "চাপলে ওই সার্ভারে যাবেন" })),
+    ...(stats ? findProblems(server, stats, upstreams?.upstreams ?? []) : []),
+  ];
   const was = (value: string) => before ? `ছিল ${value}` : "";
   const figures: [Metric, string, string, string][] = total ? [
     ["queries", "Query", short(total.queries), before ? grown(before.growth) : ""],
@@ -32,9 +48,9 @@ export function Dashboard({ server }: { server: ServerStatus | null }) {
         <Ranges hours={hours} onChange={setHours} />
       </div>
       <Problem error={error} />
+      {problems.length > 0 && <ul className="warns">{problems.map((problem) => <li key={problem.title}><Go {...problem} /></li>)}</ul>}
       {stats && (
         <div className={isStale ? "stale" : ""}>
-          {problems.length > 0 && <ul className="warns">{problems.map((problem) => <li key={problem.title}><Go {...problem} /></li>)}</ul>}
           <section className="panel">
             <Figures value={metric} options={figures} onChange={setMetric} />
             <Traffic stats={stats} metric={metric} />
@@ -58,9 +74,17 @@ function grown(growth: number): string {
   return `${count(percent)}% ${growth > 0 ? "বেশি" : "কম"}`;
 }
 
+interface Shown {
+  href?: string;
+  onClick?: () => void;
+  icon: IconName;
+  title: string;
+  note: string;
+}
+
 /** What somebody should look at. */
 function findProblems(server: ServerStatus | null, { total }: Stats, upstreams: Upstream[]) {
-  const problems: { href: string; icon: IconName; title: string; note: string }[] = [];
+  const problems: Shown[] = [];
   for (const [file, days] of Object.entries(server?.certificates ?? {})) {
     if (days >= 14) continue;
     const title = days < 0 ? "সার্টিফিকেটের মেয়াদ শেষ" : `সার্টিফিকেট ${days} দিন বাকি`;
