@@ -1,7 +1,9 @@
 // What routedns-rs answers, and hooks to get it.
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "./lang";
 import { allServers, ApiError, brief, Ended, get, getSoon, listen, message, useServer, type Server } from "./server";
+import { keep, recall } from "./way";
 
 export type Status = "allowed" | "blocked" | "rate_limited" | "error";
 
@@ -287,7 +289,7 @@ export function useEach<T>(path: string, seconds: number) {
       window.clearTimeout(timer);
       await Promise.all(allServers().map(async (server) => {
         try {
-          if (!server.token) throw new Ended("আগে ঢুকতে হবে।");
+          if (!server.token) throw new Ended(t("আগে ঢুকতে হবে।", "Sign in first."));
           const data = await getSoon<T>(path, abort.signal, server);
           set(server.url, { data, error: null, brief: "", isMissing: false, isEnded: false });
         } catch (problem) {
@@ -339,6 +341,12 @@ function merge(a: Query[], b: Query[]): Query[] {
   return [...all.values()].sort((x, y) => Date.parse(y.time) - Date.parse(x.time) || y.id - x.id);
 }
 
+interface Paused {
+  filter: string;
+  queries: Query[];
+  next: number | null;
+}
+
 /** Queries that match `filter`, with new ones as they come if `isLive`. */
 export function useQueries(filter: string, isLive: boolean) {
   const [queries, setQueries] = useState<Query[] | null>(null);
@@ -364,6 +372,12 @@ export function useQueries(filter: string, isLive: boolean) {
     };
     setNext(null);
     if (!isLive) {
+      const old = recall<Paused>("paused");
+      if (old?.filter === filter) {
+        setQueries(old.queries);
+        setNext(old.next);
+        return;
+      }
       void load();
       return () => abort.abort();
     }
@@ -396,6 +410,9 @@ export function useQueries(filter: string, isLive: boolean) {
       window.clearInterval(timer);
     };
   }, [filter, isLive]);
+
+  // Somebody who went far back shouldn't have to do it again after a look at another page.
+  useEffect(() => keep("paused", !isLive && queries ? { filter, queries, next } satisfies Paused : undefined), [filter, isLive, queries, next]);
 
   const more = useCallback(async () => {
     try {

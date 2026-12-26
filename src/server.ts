@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { events } from "./events";
+import { t } from "./lang";
 
 export interface Server {
   /** Without a slash at the end */
@@ -150,10 +151,10 @@ export function parseAddress(text: string): string {
   const isLocal = /^(localhost|127\.0\.0\.1)(:|\/|$)/.test(trimmed);
   const full = /^https?:\/\//i.test(trimmed) ? trimmed : `${isLocal ? "http" : "https"}://${trimmed}`;
   const url = URL.canParse(full) ? new URL(full) : null;
-  if (!url?.hostname) throw new Error("ঠিকানাটা ঠিক নয়। এভাবে লিখুন: https://dns-api.example.com");
+  if (!url?.hostname) throw new Error(t("ঠিকানাটা ঠিক নয়। এভাবে লিখুন: https://dns-api.example.com", "This isn't an address. Write it like this: https://dns-api.example.com"));
   if (url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname)) {
     // The browser refuses it as well, but doesn't say why.
-    throw new Error("ঠিকানা https:// দিয়ে শুরু হতে হবে, নইলে পাসওয়ার্ড অন্য কেউ দেখে ফেলতে পারে।");
+    throw new Error(t("ঠিকানা https:// দিয়ে শুরু হতে হবে, নইলে পাসওয়ার্ড অন্য কেউ দেখে ফেলতে পারে।", "The address has to start with https://, or others could see the password."));
   }
   return (url.origin + url.pathname).replace(/\/+$/, "");
 }
@@ -180,7 +181,7 @@ async function request(
   path: string,
   { method = "GET", body, signal, to = current() }: { method?: string; body?: object | undefined; signal?: AbortSignal | undefined; to?: To | null } = {},
 ): Promise<Response> {
-  if (!to) throw new Ended("আগে ঢুকতে হবে।");
+  if (!to) throw new Ended(t("আগে ঢুকতে হবে।", "Sign in first."));
   const response = await fetch(`${to.url}/api/v1/${path}`, {
     method,
     headers: {
@@ -194,37 +195,37 @@ async function request(
   }).catch((error: unknown) => {
     if (signal?.aborted && !isTimeout(signal.reason)) throw error;
     throw new Silent(
-      `${to.url} থেকে উত্তর আসেনি। দেখুন সার্ভার চালু আছে কি না, আর তার [panel]-এর origins-এ ${window.location.origin} আছে কি না।`,
+      t(`${to.url} থেকে উত্তর আসেনি। দেখুন সার্ভার চালু আছে কি না, আর তার [panel]-এর origins-এ ${window.location.origin} আছে কি না।`, `No answer from ${to.url}. Check whether the server runs, and whether the origins of its [panel] have ${window.location.origin}.`),
     );
   });
   if (response.ok) return response;
   const text = ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
   if (response.status === 401 && to.token) {
-    const why = "সময় শেষ, তাই আবার ঢুকতে হবে।";
+    const why = t("সময় শেষ, তাই আবার ঢুকতে হবে।", "The session has ended, so sign in again.");
     // Somebody may have signed in again since it was sent.
     if (state.servers.some(({ url, token }) => url === to.url && token === to.token)) {
       change({ servers: ended(to.url), ...(to.url === state.url && { problem: why }) });
     }
     throw new Ended(why);
   }
-  throw new ApiError(translate(text) ?? `সার্ভার ${response.status} উত্তর দিয়েছে।`, response.status, text ?? "");
+  throw new ApiError(translate(text) ?? t(`সার্ভার ${response.status} উত্তর দিয়েছে।`, `The server answered with status ${response.status}.`), response.status, text ?? "");
 }
 
 /** What people see often. The rest is for those who read the documentation. */
 const TEXTS: Record<string, string> = {
-  "the name or the password is wrong": "নাম বা পাসওয়ার্ড ভুল।",
-  "the password is wrong": "পাসওয়ার্ড ভুল।",
-  "the code is wrong": "কোডটা ভুল। একবার ব্যবহার করা কোড আবার চলে না, নতুনটা দিন।",
-  "the setup code is wrong or too old": "Setup code ভুল, বা তার সময় শেষ।",
-  "too many wrong attempts, wait 15 minutes": "অনেকবার ভুল হয়েছে। 15 মিনিট পর আবার চেষ্টা করুন।",
-  "the password must have 12 to 200 characters": "পাসওয়ার্ড অন্তত 12 অক্ষরের হতে হবে।",
-  "this passkey isn't known here": "এই passkey এখানে যোগ করা নেই।",
-  "it took too long, try it again": "বেশি দেরি হয়েছে, আবার চেষ্টা করুন।",
-  "this passkey exists already": "এই passkey আগে থেকেই আছে।",
-  "not an IP address": "এটা সঠিক IP নয়।",
-  "this isn't a name such as *.example.com": "এটা সঠিক ডোমেইন নয়। যেমন *.mybank.example",
-  "this would be a whole top-level domain": "পুরো .com বা .bd নয়, একটা ডোমেইন লিখুন। যেমন *.mybank.example",
-  "not found": "ঠিকানাটা routedns-rs-এর, কিন্তু তাতে [panel] চালু নেই, বা ভার্সন পুরনো।",
+  "the name or the password is wrong": t("নাম বা পাসওয়ার্ড ভুল।", "The name or the password is wrong."),
+  "the password is wrong": t("পাসওয়ার্ড ভুল।", "The password is wrong."),
+  "the code is wrong": t("কোডটা ভুল। একবার ব্যবহার করা কোড আবার চলে না, নতুনটা দিন।", "The code is wrong. Each code works only once, so use the next one."),
+  "the setup code is wrong or too old": t("Setup code ভুল, বা তার সময় শেষ।", "The setup code is wrong or too old."),
+  "too many wrong attempts, wait 15 minutes": t("অনেকবার ভুল হয়েছে। 15 মিনিট পর আবার চেষ্টা করুন।", "Too many wrong attempts. Try again in 15 minutes."),
+  "the password must have 12 to 200 characters": t("পাসওয়ার্ড অন্তত 12 অক্ষরের হতে হবে।", "The password must have at least 12 characters."),
+  "this passkey isn't known here": t("এই passkey এখানে যোগ করা নেই।", "This passkey isn't known here."),
+  "it took too long, try it again": t("বেশি দেরি হয়েছে, আবার চেষ্টা করুন।", "It took too long, try it again."),
+  "this passkey exists already": t("এই passkey আগে থেকেই আছে।", "This passkey exists already."),
+  "not an IP address": t("এটা সঠিক IP নয়।", "This isn't an IP address."),
+  "this isn't a name such as *.example.com": t("এটা সঠিক ডোমেইন নয়। যেমন *.mybank.example", "This isn't a domain. Such as *.mybank.example"),
+  "this would be a whole top-level domain": t("পুরো .com বা .bd নয়, একটা ডোমেইন লিখুন। যেমন *.mybank.example", "Write a domain, not all of .com or .bd. Such as *.mybank.example"),
+  "not found": t("ঠিকানাটা routedns-rs-এর, কিন্তু তাতে [panel] চালু নেই, বা ভার্সন পুরনো।", "This is routedns-rs, but its [panel] is off, or the version is too old."),
 };
 const translate = (text?: string) => text && (TEXTS[text] ?? text);
 
@@ -237,7 +238,7 @@ export const send = call;
 
 async function read<T>(response: Response): Promise<T> {
   if (!response.headers.get("content-type")?.startsWith("application/json")) {
-    throw new Error("উত্তরটা routedns-rs-এর নয়। ঠিকানাটা মিলিয়ে দেখুন।");
+    throw new Error(t("উত্তরটা routedns-rs-এর নয়। ঠিকানাটা মিলিয়ে দেখুন।", "This isn't an answer of routedns-rs. Check the address."));
   }
   return (await response.json()) as T;
 }
@@ -259,7 +260,7 @@ export function message(problem: unknown): string {
 }
 
 /** For where the name of the server is next to it */
-export const brief = (problem: unknown) => (problem instanceof Silent ? "সাড়া দিচ্ছে না" : message(problem));
+export const brief = (problem: unknown) => (problem instanceof Silent ? t("সাড়া দিচ্ছে না", "no answer") : message(problem));
 
 /** The server says something every 15 seconds. */
 const SILENCE = 40_000;
@@ -293,7 +294,7 @@ export async function listen(
       throw new Error();
     } catch (error) {
       // What browsers say about a broken connection is of no use.
-      const text = "সংযোগ কেটে গেছে। আবার চেষ্টা হচ্ছে…";
+      const text = t("সংযোগ কেটে গেছে। আবার চেষ্টা হচ্ছে…", "The connection was lost. Trying again…");
       if (!signal.aborted) on.interrupted(isOpen ? new Error(text) : error);
     } finally {
       window.clearTimeout(timer);
