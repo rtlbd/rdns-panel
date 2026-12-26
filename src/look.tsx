@@ -27,7 +27,7 @@ export function QuickLook() {
   return (
     <div className="look">
       <button className="tool" aria-label={isDark ? t("দিনের থিম", "Day theme") : t("রাতের থিম", "Night theme")} onClick={() => setTheme(isDark ? "light" : "dark")}><Icon name={isDark ? "sun" : "moon"} /></button>
-      <button className="tool" lang={lang === "en" ? "bn" : "en"} onClick={() => setLang(lang === "en" ? "bn" : "en")}>{lang === "en" ? "বাংলা" : "English"}</button>
+      <button className="tool" lang={lang === "en" ? "bn" : "en"} onClick={() => setLang(lang === "en" ? "bn" : "en")} aria-label={lang === "en" ? "বাংলা" : "English"}>{lang === "en" ? "বাং" : "EN"}</button>
     </div>
   );
 }

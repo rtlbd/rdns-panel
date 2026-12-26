@@ -124,6 +124,7 @@ function Panel({ address }: { address: string }) {
           {others.length > 0 && <b className="badge" aria-label={t("অন্য সার্ভারে সমস্যা", "Problems on other servers")}>!</b>}
         </button>
         <button className="tool seek" onClick={() => setFinding(true)}><Icon name="search" /><span>{t("খুঁজুন", "Search")}</span><kbd aria-hidden="true">/</kbd></button>
+        <QuickLook />
       </header>
       <main>
         {page === "menu" ? (
@@ -168,7 +169,6 @@ function Panel({ address }: { address: string }) {
           </div>
         ))}
         <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />{t("মেনু", "Menu")}<Badge count={trouble} /></a>
-        <QuickLook />
       </nav>
       {isFinding && <Find pages={PAGES} onClose={() => setFinding(false)} />}
       {isSwitching && <Switch current={address} known={known} onClose={() => setSwitching(false)} />}
@@ -183,7 +183,7 @@ const Badge = ({ count }: { count: number }) => count > 0 && <span className="ba
 
 const Menu = ({ trouble }: { trouble: number }) => (
   <>
-    <div className="top"><h1>{t("মেনু", "Menu")}</h1><QuickLook /></div>
+    <div className="top"><h1>{t("মেনু", "Menu")}</h1></div>
     {GROUPS.map(([title, pages]) => (
       <section key={title} className="group">
         <h2 className="soft">{title}</h2>

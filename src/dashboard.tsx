@@ -40,7 +40,7 @@ export function Dashboard({ server, others }: { server: ServerStatus | null; oth
     ["queries", t("Query", "Queries"), short(total.queries), before ? grown(before.growth) : ""],
     ["blocked", t("Block", "Blocked"), share(total.blocked, total.queries), was(share(before?.blocked ?? 0, before?.queries ?? 0))],
     ["cached", "Cache", share(total.cached, total.queries), was(share(before?.cached ?? 0, before?.queries ?? 0))],
-    ["average_ms", t("গড় সময়", "Average time"), ms(total.average_ms), was(ms(before?.average_ms ?? null))],
+    ["average_ms", t("গড় সময়", "Avg. time"), ms(total.average_ms), was(ms(before?.average_ms ?? null))],
   ] : [];
   return (
     <>

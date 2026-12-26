@@ -398,8 +398,8 @@ b .only-on, .name .only-on { display: block; }
 
 /* Look, guide and API */
 .look { display: flex; justify-content: center; }
-.look .tool { width: auto; min-width: 44px; padding: 0 10px; font-size: 14.5px; }
-nav .look { display: none; }
+.look .tool { font-size: 14.5px; font-weight: 600; }
+header .look .tool { width: 40px; }
 .looks { max-width: 420px; padding: 8px 0; }
 .topic > summary { cursor: pointer; list-style: none; }
 .topic > summary::-webkit-details-marker { display: none; }
@@ -484,6 +484,9 @@ dialog.find[open] { animation: none; }
 @media (min-height: 560px) { .foot { position: sticky; bottom: 0; } }
 
 @media (max-width: 359px) {
+  header .tool, header .look .tool { width: 36px; }
+  .host { gap: 5px; margin-inline-start: 6px; padding: 0; }
+  .host::before { content: none; }
   .tabs { padding: 0 calc(var(--side) - 7px); }
   .tabs button { padding: 0 7px; font-size: 14px; }
   .tabs small { display: none; }
@@ -573,8 +576,7 @@ dialog.find[open] { animation: none; }
   nav a, nav .more { display: flex; align-items: center; justify-content: start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; font-size: 14.5px; color: var(--ink); }
   nav a:hover { background: var(--hover); }
   nav a[aria-current] { background: var(--chosen); }
-  nav .look { display: flex; justify-content: start; margin-top: auto; }
-  main .look { display: none; }
+  header .look { position: absolute; inset: 6px 8px auto auto; }
   nav .badge { position: static; margin-inline-start: auto; }
   nav .i { width: 18px; height: 18px; }
   header { position: fixed; inset: 0 auto auto 0; z-index: 4; width: 216px; display: block; padding: 16px 20px 0; background: none; border: 0; }

@@ -70,5 +70,5 @@ const figures = ({ total }: Stats): [Metric, string, string][] => [
   ["queries", t("Query", "Queries"), short(total.queries)],
   ["blocked", t("Block", "Blocked"), share(total.blocked, total.queries)],
   ["cached", "Cache", share(total.cached, total.queries)],
-  ["average_ms", t("গড় সময়", "Average time"), ms(total.average_ms)],
+  ["average_ms", t("গড় সময়", "Avg. time"), ms(total.average_ms)],
 ];
