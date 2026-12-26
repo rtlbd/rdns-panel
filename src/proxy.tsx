@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useData, type Guest, type Mode, type Passes, type Refused } from "./api";
 import { ago, count, duration } from "./format";
+import { Elsewhere } from "./both";
 import { Icon } from "./icons";
 import { Choice, Problem, say, Sheet, Tabs, useWork } from "./parts";
 import { end, give, VERDICT } from "./passes";
@@ -27,7 +28,7 @@ export function Proxy() {
   const [giving, setGiving] = useState<string | null>(null);
   const [asking, setAsking] = useState<Mode | null>(null);
   const work = useWork();
-  if (isMissing) return <><div className="top"><h1>Proxy</h1></div><p className="empty">এই সার্ভারে SNI proxy-র [passes] নেই।</p></>;
+  if (isMissing) return <><div className="top"><h1>Proxy</h1></div><p className="empty">এই সার্ভারে SNI proxy-র [passes] নেই।</p><Elsewhere path="passes" /></>;
   const wanted = text.trim().toLowerCase();
   const find = <T extends { ip: string }>(all: T[] | undefined, more: (one: T) => string | null) =>
     (all ?? []).filter((one) => `${one.ip} ${more(one) ?? ""}`.toLowerCase().includes(wanted));

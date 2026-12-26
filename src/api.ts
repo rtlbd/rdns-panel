@@ -1,7 +1,7 @@
 // What routedns-rs answers, and hooks to get it.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, get, listen, message } from "./server";
+import { allServers, ApiError, brief, Ended, get, listen, message, useServer, type Server } from "./server";
 
 export type Status = "allowed" | "blocked" | "rate_limited" | "error";
 
@@ -250,6 +250,71 @@ export function useData<T>(path: string | null, seconds: number) {
   }, [path, seconds, round]);
   // `isMissing`: the server isn't configured for it.
   return { data: state?.data ?? null, error, isMissing, reload, isStale: state !== null && state.path !== path };
+}
+
+/** What one of the servers answers */
+export interface Answer<T> {
+  server: Server;
+  data: T | null;
+  error: string | null;
+  /** The same, next to the name of the server */
+  brief: string;
+  /** The server isn't configured for it. */
+  isMissing: boolean;
+  /** Somebody has to sign in there first. */
+  isEnded: boolean;
+}
+
+/** The same as `useData`, from every server. One that is off doesn't hold up the others. */
+export function useEach<T>(path: string, seconds: number) {
+  const { servers } = useServer();
+  const [state, setState] = useState<{ path: string; answers: Record<string, Omit<Answer<T>, "server">> }>({ path, answers: {} });
+  const [round, setRound] = useState(0);
+  const reload = useCallback(() => setRound((round) => round + 1), []);
+  const sessions = servers.map(({ url, token }) => `${url} ${token}`).join();
+  useEffect(() => {
+    const abort = new AbortController();
+    let timer: number | undefined;
+    const set = (url: string, to: Partial<Answer<T>>) =>
+      setState((before) => {
+        const answers = before.path === path ? before.answers : {};
+        const old = answers[url] ?? { data: null, error: null, brief: "", isMissing: false, isEnded: false };
+        return { path, answers: { ...answers, [url]: { ...old, ...to } } };
+      });
+    const load = async () => {
+      window.clearTimeout(timer);
+      await Promise.all(allServers().map(async (server) => {
+        try {
+          if (!server.token) throw new Ended("আগে ঢুকতে হবে।");
+          const data = await get<T>(path, abort.signal, server);
+          set(server.url, { data, error: null, brief: "", isMissing: false, isEnded: false });
+        } catch (problem) {
+          if (abort.signal.aborted) return;
+          // What it said before may be wrong by now.
+          set(server.url, { data: null, error: message(problem), brief: brief(problem), isMissing: problem instanceof ApiError && problem.status === 404, isEnded: problem instanceof Ended });
+        }
+      }));
+      if (!document.hidden && !abort.signal.aborted) timer = window.setTimeout(load, seconds * 1000);
+    };
+    const onVisible = () => void (document.hidden || load());
+    document.addEventListener("visibilitychange", onVisible);
+    void load();
+    return () => {
+      abort.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [path, seconds, round, sessions]);
+  const answers = state.path === path ? state.answers : {};
+  const all: Answer<T>[] = servers.flatMap((server) => answers[server.url] ? [{ server, ...answers[server.url]! }] : []);
+  return {
+    /** Only those that have answered, or failed to */
+    all,
+    /** Of those that are configured for it */
+    here: all.filter((one) => !one.isMissing),
+    isReady: all.length === servers.length,
+    reload,
+  };
 }
 
 const PAGE = 100;

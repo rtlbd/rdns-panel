@@ -1,15 +1,53 @@
 import { useEffect, useState } from "react";
-import { useData, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
+import { useEach, type Answer, type ServerStatus, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
+import { Differences, everywhere, everyServer, onAll, only, orGone, Unseen, type Difference } from "./both";
 import { ago, count, duration } from "./format";
 import { Icon } from "./icons";
 import { Go, Problem, say, Sheet, Tabs, TENANT, useWork } from "./parts";
-import { send } from "./server";
+import { nameOf, send, type Server } from "./server";
 
 const STATUSES: [TenantStatus | "", string][] = [["", "সব"], ...(Object.entries(TENANT) as [TenantStatus, string][])];
 
-/** `places` is how many devices each tenant can have. */
-export function Tenants({ places, search }: { places: number | null; search: string }) {
-  const { data, error, isMissing, reload } = useData<{ tenants: Row[] }>("tenants", 10);
+const setSuspended = (code: string, isSuspended: boolean) => (to: Server) =>
+  send("POST", `tenants/${code}/${isSuspended ? "suspend" : "unsuspend"}`, undefined, to);
+
+/** The servers that serve it, and those that have suspended it */
+type Shared = Row & { has: Server[]; lacks: Server[] };
+
+/** The first one that counts devices comes first, since customers connect to it. */
+const first = <T,>(answers: Answer<T>[], hasDevices: (data: T) => boolean) =>
+  answers.filter(({ data }) => data).sort((a, b) => Number(hasDevices(b.data!)) - Number(hasDevices(a.data!)));
+
+function shared(answers: Answer<{ tenants: Row[] }>[]): Shared[] {
+  const found = new Map<string, Shared>();
+  for (const { server, data } of first(answers, ({ tenants }) => tenants.some(({ devices }) => devices !== null))) {
+    for (const tenant of data!.tenants) {
+      const one = found.get(tenant.code) ?? { ...tenant, has: [], lacks: [] };
+      (tenant.status === "suspended" ? one.has : one.lacks).push(server);
+      // It doesn't work for the customer then.
+      if (tenant.status === "suspended") one.status = "suspended";
+      found.set(tenant.code, one);
+    }
+  }
+  return [...found.values()];
+}
+
+const isDifferent = ({ has, lacks }: Shared) => has.length > 0 && lacks.length > 0;
+const different = ({ code, has, lacks }: Shared): Difference => ({
+  title: code,
+  note: "Suspended",
+  has,
+  lacks,
+  add: setSuspended(code, true),
+  addText: onAll("suspend"),
+  remove: setSuspended(code, false),
+  removeText: "আবার চালু",
+});
+
+export function Tenants({ search }: { search: string }) {
+  const { all: answers, here, isReady, reload } = useEach<{ tenants: Row[] }>("tenants", 10);
+  const servers = useEach<ServerStatus>("status", 60);
+  const places = servers.all.find(({ data }) => data?.device_lock)?.data?.device_lock?.devices ?? null;
   const [text, setText] = useState("");
   const [status, setStatus] = useState<TenantStatus | "">("");
   const [open, setOpen] = useState<string | null>(null);
@@ -20,8 +58,10 @@ export function Tenants({ places, search }: { places: number | null; search: str
     if (asked) window.location.replace("#/tenants");
   };
   const work = useWork();
-  if (isMissing) return <><div className="top"><h1>Tenant</h1></div><p className="empty">এই সার্ভারের কনফিগে [tenants] নেই।</p></>;
-  const all = data?.tenants ?? [];
+  if (isReady && here.length === 0) return <><div className="top"><h1>Tenant</h1></div><p className="empty">সার্ভারের কনফিগে [tenants] নেই।</p></>;
+  const data = here.some(({ data }) => data);
+  const all = shared(here);
+  const differences = all.filter(isDifferent);
   const wanted = text.trim().toLowerCase();
   const found = all
     .filter((tenant) => (!status || tenant.status === status) && tenant.code.includes(wanted))
@@ -29,19 +69,18 @@ export function Tenants({ places, search }: { places: number | null; search: str
     .sort((a, b) => Number(b.connections > 0) - Number(a.connections > 0));
   const counts = { "": all.length, active: 0, inactive: 0, suspended: 0 };
   for (const tenant of all) counts[tenant.status] += 1;
-  const refresh = async () => {
-    if (!(await work.run(() => send("POST", "tenants/refresh")))) return;
-    say("তালিকা আনা হয়েছে");
-    reload();
-  };
+  const refresh = () =>
+    work.run(() => everywhere({ text: "তালিকা আনা হয়েছে", work: (to) => send("POST", "tenants/refresh", undefined, to), isUnseen: true, onChange: reload }));
   return (
     <>
       <div className="top">
         <h1>Tenant</h1>
         {data && <span className="live">এখন যুক্ত {count(all.filter((tenant) => tenant.connections > 0).length)}</span>}
-        <button className="btn" aria-label="তালিকা আবার আনুন" disabled={work.isBusy} onClick={() => void refresh()}><Icon name="refresh" />আবার আনুন</button>
+        <button className="btn short" aria-label="তালিকা আবার আনুন" disabled={work.isBusy} onClick={() => void refresh()}><Icon name="refresh" />আবার আনুন</button>
       </div>
-      <Problem error={error ?? work.error} />
+      <Unseen answers={here} />
+      <Problem error={work.error ?? (answers.length === 1 ? answers[0]!.error : null)} />
+      <Differences title={`${count(differences.length)}টা tenant শুধু এক সার্ভারে suspended`} all={differences.map(different)} onChange={reload} />
       <div className="tools">
         <input className="f" type="search" placeholder="কোড দিয়ে খুঁজুন" aria-label="খুঁজুন" autoCapitalize="off" value={text} onChange={(event) => setText(event.target.value)} />
         <Tabs label="কোন tenant" value={status} options={STATUSES} counts={counts} onChange={setStatus} />
@@ -56,7 +95,7 @@ export function Tenants({ places, search }: { places: number | null; search: str
               <button className="line" onClick={() => setOpen(tenant.code)}>
                 <b className="name">{tenant.code}</b>
                 <span className={`pill ${tenant.status}`}>{TENANT[tenant.status]}</span>
-                <span className="who">{tenant.connections ? `${count(tenant.connections)}টা সংযোগ` : "যুক্ত নেই"}</span>
+                <span className="who">{isDifferent(tenant) ? <span className="only-on">{only(tenant.has)}</span> : tenant.connections ? `${count(tenant.connections)}টা সংযোগ` : "যুক্ত নেই"}</span>
                 {tenant.devices !== null && <Places used={tenant.devices} all={places} />}
               </button>
             </li>
@@ -80,24 +119,44 @@ const Places = ({ used, all }: { used: number; all: number | null }) => (
 
 function Tenant(props: { code: string; places: number | null; onClose: () => void; onChange: () => void }) {
   const { code, places } = props;
-  const { data, error, reload } = useData<TenantDetails>(`tenants/${code}`, 5);
+  const { all, here, reload } = useEach<TenantDetails>(`tenants/${code}`, 5);
+  const known = first(here, ({ devices }) => devices !== null);
+  const main = known[0];
+  const data = main?.data;
+  const suspended = known.filter((one) => one.data!.status === "suspended");
   const [sure, setSure] = useState<"suspend" | "reset" | null>(null);
   const work = useWork();
-  const change = async (method: string, path: string, text: string) => {
+  const onChange = () => (reload(), props.onChange());
+  const suspend = (isSuspended: boolean) => {
     setSure(null);
-    if (!(await work.run(() => send(method, `tenants/${code}/${path}`)))) return;
-    say(text);
-    reload();
-    props.onChange();
+    void work.run(() => everywhere({ text: isSuspended ? `${code} suspend হয়েছে` : `${code} আবার চালু`, work: setSuspended(code, isSuspended), onChange }));
   };
+  /** Only one server counts them. */
+  const remove = async (path: string, text: string) => {
+    setSure(null);
+    if (!(await work.run(() => orGone(send("DELETE", `tenants/${code}/${path}`, undefined, main!.server))))) return;
+    say(text);
+    onChange();
+  };
+  const total = known.reduce((sum, one) => sum + one.data!.connections.length, 0);
   const devices = data?.devices ?? [];
   const connections = data?.connections ?? [];
   return (
     <Sheet over="Tenant code" title={code} onClose={props.onClose}>
-      <Problem error={error ?? work.error} />
+      <Problem error={work.error ?? (known.length === 0 ? (all.find(({ error }) => error)?.error ?? null) : null)} />
       {data && (
         <>
-          <span className={`pill ${data.status}`}>{TENANT[data.status]}</span>
+          {all.length < 2 ? <span className={`pill ${data.status}`}>{TENANT[data.status]}</span> : (
+            <ul className="rows each">
+              {all.map(({ server, data, brief }) => (
+                <li key={server.url} className="row small">
+                  <Icon name="server" />
+                  <span className="text"><b>{nameOf(server.url)}</b><small>{data ? (data.connections.length ? `${count(data.connections.length)}টা সংযোগ` : "যুক্ত নেই") : brief}</small></span>
+                  {data && <span className={`pill ${data.status}`}>{TENANT[data.status]}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="why-not"><Go icon="help" href={`#/diagnose?code=${encodeURIComponent(code)}`} title="কেন চলছে না" note="মেয়াদ, ban, ডিভাইস, DNS, proxy" /></div>
           {data.devices && (
             <>
@@ -110,7 +169,7 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
                       <b><a href={`#/client?ip=${encodeURIComponent(device.ip)}`}>{device.ip}</a></b>
                       <small>{device.expires_in === null ? `${count(device.connections)}টা সংযোগ` : `যুক্ত নেই, ${duration(Math.max(device.expires_in, 60))} পর জায়গা খালি হবে`}</small>
                     </span>
-                    <button className="btn" disabled={work.isBusy} aria-label={`${device.ip} সরান`} onClick={() => void change("DELETE", `devices/${encodeURIComponent(device.id)}`, "ডিভাইস সরানো হয়েছে")}>সরান</button>
+                    <button className="btn" disabled={work.isBusy} aria-label={`${device.ip} সরান`} onClick={() => void remove(`devices/${encodeURIComponent(device.id)}`, "ডিভাইস সরানো হয়েছে")}>সরান</button>
                   </li>
                 ))}
                 {devices.length === 0 && <li className="empty">এখন কোনো ডিভাইস নেই</li>}
@@ -136,15 +195,15 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
               <div role="alert" ref={(element) => element?.scrollIntoView({ block: "end" })}>
                 <p className="why">
                   {sure === "suspend"
-                    ? `এর ${connections.length}টা খোলা সংযোগ এখনই কাটা হবে, আর নতুন করে যুক্ত হতে পারবে না।`
+                    ? `${all.length > 1 ? `${everyServer(all.length)} হবে। ` : ""}এর ${count(total)}টা খোলা সংযোগ এখনই কাটা হবে, আর নতুন করে যুক্ত হতে পারবে না।`
                     : `${devices.length}টা জায়গা খালি হবে। চালু ডিভাইস নিজে থেকে আবার যুক্ত হবে।`}
                 </p>
                 <div className="acts">
                   <button className="btn" onClick={() => setSure(null)}>থাক</button>
                   {sure === "suspend" ? (
-                    <button className="btn sure" onClick={() => void change("POST", "suspend", `${code} suspend হয়েছে`)}>হ্যাঁ, suspend করুন</button>
+                    <button className="btn sure" onClick={() => suspend(true)}>হ্যাঁ, suspend করুন</button>
                   ) : (
-                    <button className="btn sure" onClick={() => void change("DELETE", "devices", "সব ডিভাইস রিসেট হয়েছে")}>হ্যাঁ, রিসেট করুন</button>
+                    <button className="btn sure" onClick={() => void remove("devices", "সব ডিভাইস রিসেট হয়েছে")}>হ্যাঁ, রিসেট করুন</button>
                   )}
                 </div>
               </div>
@@ -152,9 +211,8 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
               <div className="acts">
                 <a className="btn" href={`#/queries?tenant=${encodeURIComponent(code)}`}>সব query</a>
                 {devices.length > 0 && <button className="btn" disabled={work.isBusy} onClick={() => setSure("reset")}>সব রিসেট</button>}
-                {data.status === "suspended" ? (
-                  <button className="btn go" disabled={work.isBusy} onClick={() => void change("POST", "unsuspend", `${code} আবার চালু`)}>আবার চালু</button>
-                ) : (
+                {suspended.length > 0 && <button className="btn go" disabled={work.isBusy} onClick={() => suspend(false)}>আবার চালু</button>}
+                {suspended.length < known.length && (
                   <button className="btn kill" disabled={work.isBusy} onClick={() => setSure("suspend")}>Suspend</button>
                 )}
               </div>

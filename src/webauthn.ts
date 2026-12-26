@@ -2,7 +2,7 @@
 
 import { ask, send, signIn } from "./server";
 
-export const hasPasskeys = "PublicKeyCredential" in window;
+export const hasPasskeys = "PublicKeyCredential" in globalThis;
 
 export function encode(bytes: ArrayBuffer | Uint8Array): string {
   const text = String.fromCharCode(...new Uint8Array(bytes));
