@@ -2,8 +2,6 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rdns-panel",
   "compatibility_date": "2026-12-01",
-  // Cloudflare uploads a preview of each branch without another build.
-  "build": { "command": "npm run build" },
   // Only files. The browser talks to routedns-rs itself.
   "assets": { "directory": "dist" }
 }
