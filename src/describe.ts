@@ -2,6 +2,7 @@
 
 import type { Alert } from "./api";
 import type { IconName } from "./icons";
+import { t } from "./lang";
 
 interface Description {
   icon: IconName;
@@ -11,20 +12,20 @@ interface Description {
 }
 
 const KINDS: Record<string, Description> = {
-  disk: { icon: "disk", title: "Disk প্রায় ভরা", page: "system" },
-  memory: { icon: "chip", title: "RAM প্রায় ভরা", page: "system" },
-  packets: { icon: "alert", title: "UDP প্যাকেট হারাচ্ছে", page: "system" },
-  certificate: { icon: "cert", title: "সার্টিফিকেটের মেয়াদ শেষের দিকে", page: "servers" },
-  "certificate-files": { icon: "cert", title: "নতুন সার্টিফিকেট চলছে না", page: "servers" },
-  tenants: { icon: "users", title: "Tenant তালিকা আপডেট হচ্ছে না", page: "tenants" },
-  list: { icon: "book", title: "List লোড হচ্ছে না", page: "lists" },
-  lists: { icon: "book", title: "Blocklist চলছে না", page: "lists" },
-  "bd-list": { icon: "book", title: "বাংলাদেশি নামের list লোড হচ্ছে না", page: "lists" },
-  "bd-lists": { icon: "book", title: "বাংলাদেশি নামের পরিবর্তন চলছে না", page: "lists" },
-  link: { icon: "server", title: "অন্য সার্ভার সাড়া দিচ্ছে না" },
-  incoming: { icon: "server", title: "অন্য সার্ভার থেকে query আসছে না" },
-  route: { icon: "server", title: "SNI proxy দিয়ে যাওয়া যাচ্ছে না" },
-  dns: { icon: "server", title: "DNS সার্ভার উত্তর দিচ্ছে না", page: "servers" },
+  disk: { icon: "disk", title: t("Disk প্রায় ভরা", "The disk is almost full"), page: "system" },
+  memory: { icon: "chip", title: t("RAM প্রায় ভরা", "The memory is almost full"), page: "system" },
+  packets: { icon: "alert", title: t("UDP প্যাকেট হারাচ্ছে", "UDP packets are lost"), page: "system" },
+  certificate: { icon: "cert", title: t("সার্টিফিকেটের মেয়াদ শেষের দিকে", "A certificate expires soon"), page: "servers" },
+  "certificate-files": { icon: "cert", title: t("নতুন সার্টিফিকেট চলছে না", "The new certificate isn't used"), page: "servers" },
+  tenants: { icon: "users", title: t("Tenant তালিকা আপডেট হচ্ছে না", "The list of tenants isn't updated"), page: "tenants" },
+  list: { icon: "book", title: t("List লোড হচ্ছে না", "A list can't be loaded"), page: "lists" },
+  lists: { icon: "book", title: t("Blocklist চলছে না", "The blocklists don't work"), page: "lists" },
+  "bd-list": { icon: "book", title: t("বাংলাদেশি নামের list লোড হচ্ছে না", "A list of BD domains can't be loaded"), page: "lists" },
+  "bd-lists": { icon: "book", title: t("বাংলাদেশি নামের পরিবর্তন চলছে না", "Changes of BD domains don't work"), page: "lists" },
+  link: { icon: "server", title: t("অন্য সার্ভার সাড়া দিচ্ছে না", "The other server doesn't answer") },
+  incoming: { icon: "server", title: t("অন্য সার্ভার থেকে query আসছে না", "No queries from the other server") },
+  route: { icon: "server", title: t("SNI proxy দিয়ে যাওয়া যাচ্ছে না", "Sites can't be reached through the SNI proxy") },
+  dns: { icon: "server", title: t("DNS সার্ভার উত্তর দিচ্ছে না", "A DNS server doesn't answer"), page: "servers" },
 };
 
 /** `about` is the file, list or server. A newer server can have other kinds. */

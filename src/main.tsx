@@ -9,10 +9,14 @@ import { forgetHalf, HalfDone } from "./both";
 import { Client } from "./client";
 import { Dashboard } from "./dashboard";
 import { Diagnose } from "./diagnose";
+import { Docs } from "./docs";
 import { Find } from "./find";
 import { Icon } from "./icons";
+import { plural } from "./format";
+import { t } from "./lang";
 import { Lists } from "./lists";
 import { Login } from "./login";
+import { QuickLook } from "./look";
 import { Queries } from "./queries";
 import { Go, Toast } from "./parts";
 import { Proxy } from "./proxy";
@@ -25,20 +29,21 @@ import { System } from "./system";
 import { Tenants } from "./tenants";
 
 const GROUPS = [
-  ["দেখুন", [["", "home", "ড্যাশবোর্ড"], ["queries", "list", "Query"], ["alerts", "bell", "Alert"]]],
-  ["নিয়ন্ত্রণ", [["tenants", "users", "Tenant"], ["bans", "wall", "IP ban"], ["diagnose", "help", "কেন চলছে না"], ["proxy", "gate", "Proxy"], ["routes", "fork", "ডোমেইনের পথ"], ["lists", "book", "তালিকা"]]],
-  ["সেটআপ", [["system", "chip", "System"], ["servers", "server", "সার্ভার"], ["account", "user", "একাউন্ট"]]],
+  [t("দেখুন", "Watch"), [["", "home", t("ড্যাশবোর্ড", "Dashboard")], ["queries", "list", t("Query", "Queries")], ["alerts", "bell", t("Alert", "Alerts")]]],
+  [t("নিয়ন্ত্রণ", "Control"), [["tenants", "users", t("Tenant", "Tenants")], ["bans", "wall", t("IP ban", "IP bans")], ["diagnose", "help", t("কেন চলছে না", "Why it doesn't work")], ["proxy", "gate", "Proxy"], ["routes", "fork", t("ডোমেইনের পথ", "Domain routes")], ["lists", "book", t("তালিকা", "Lists")]]],
+  [t("সেটআপ", "Setup"), [["system", "chip", "System"], ["servers", "server", t("সার্ভার", "Server")], ["account", "user", t("একাউন্ট", "Account")], ["docs", "doc", t("গাইড ও API", "Guide and API")]]],
 ] as const;
 /** Smaller screens have these on a page of their own. */
 const MORE = {
-  alerts: "এখনকার ও আগের সমস্যা, Telegram",
-  diagnose: "কোনো কাস্টমারের সমস্যা কোথায়",
-  proxy: "কে ঢুকতে পারে, কে আটকেছে",
-  routes: "কোন ডোমেইন কোন সার্ভার দিয়ে যাবে",
-  lists: "কোন নাম চলবে, কোনটা বন্ধ",
+  alerts: t("এখনকার ও আগের সমস্যা, Telegram", "Problems now and before, Telegram"),
+  diagnose: t("কোনো কাস্টমারের সমস্যা কোথায়", "Where a customer's problem is"),
+  proxy: t("কে ঢুকতে পারে, কে আটকেছে", "Who may enter, who was turned away"),
+  routes: t("কোন ডোমেইন কোন সার্ভার দিয়ে যাবে", "Which domain goes through which server"),
+  lists: t("কোন নাম চলবে, কোনটা বন্ধ", "Which names work, which are blocked"),
   system: "CPU, RAM, disk, network",
-  servers: "Upstream, অন্য সার্ভার, সার্টিফিকেট",
-  account: "পাসওয়ার্ড, 2FA, passkey",
+  servers: t("Upstream, অন্য সার্ভার, সার্টিফিকেট", "Upstreams, other servers, certificates"),
+  account: t("পাসওয়ার্ড, 2FA, passkey, থিম, ভাষা", "Password, 2FA, passkeys, theme, language"),
+  docs: t("কোনটা কীভাবে করবেন, আর API", "How to do things, and the API"),
 };
 const note = (path: string) => (MORE as Record<string, string>)[path];
 
@@ -53,7 +58,8 @@ const WORDS: Record<string, string> = {
   routes: "route path socks5 failover backup পথ রুট",
   system: "cpu ram load disk network os সিস্টেম",
   servers: "server upstream listener link encryption certificate সার্টিফিকেট",
-  account: "password 2fa passkey পাসওয়ার্ড",
+  account: "password 2fa passkey পাসওয়ার্ড theme night dark language english থিম রাত ভাষা",
+  docs: "docs help guide api key curl সাহায্য নিয়ম গাইড ডকস",
 };
 const PAGES = GROUPS.flatMap(([, pages]) => pages.map(([path, icon, name]) => [path, icon, name, WORDS[path] ?? ""] as const));
 
@@ -113,11 +119,11 @@ function Panel({ address }: { address: string }) {
     <div className="app">
       <header>
         <a className="logo" href="#/">rdns-panel</a>
-        <button className="host" aria-haspopup="dialog" aria-label={`সার্ভার ${name}, ${error ? "সাড়া নেই" : "চালু"}। বদলান`} onClick={() => setSwitching(true)}>
+        <button className="host" aria-haspopup="dialog" aria-label={t(`সার্ভার ${name}, ${error ? "সাড়া নেই" : "চালু"}। বদলান`, `Server ${name}, ${error ? "no answer" : "running"}. Change it`)} onClick={() => setSwitching(true)}>
           <i className={error ? "dot bad" : "dot"} /><span>{name}</span><Icon name="down" />
-          {others.length > 0 && <b className="badge" aria-label="অন্য সার্ভারে সমস্যা">!</b>}
+          {others.length > 0 && <b className="badge" aria-label={t("অন্য সার্ভারে সমস্যা", "Problems on other servers")}>!</b>}
         </button>
-        <button className="tool seek" onClick={() => setFinding(true)}><Icon name="search" /><span>খুঁজুন</span><kbd aria-hidden="true">/</kbd></button>
+        <button className="tool seek" onClick={() => setFinding(true)}><Icon name="search" /><span>{t("খুঁজুন", "Search")}</span><kbd aria-hidden="true">/</kbd></button>
       </header>
       <main>
         {page === "menu" ? (
@@ -140,6 +146,8 @@ function Panel({ address }: { address: string }) {
           <Sites search={search} />
         ) : page === "lists" ? (
           <Lists search={search} />
+        ) : page === "docs" ? (
+          <Docs key={search} search={search} />
         ) : page === "account" ? (
           <Account />
         ) : page === "system" ? (
@@ -150,7 +158,7 @@ function Panel({ address }: { address: string }) {
           <Dashboard server={server} others={others} />
         )}
       </main>
-      <nav aria-label="পাতা">
+      <nav aria-label={t("পাতা", "Pages")}>
         {GROUPS.map(([title, pages]) => (
           <div key={title} role="group" aria-label={title}>
             <small>{title}</small>
@@ -159,7 +167,8 @@ function Panel({ address }: { address: string }) {
             ))}
           </div>
         ))}
-        <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />মেনু<Badge count={trouble} /></a>
+        <a className="menu" href="#/menu" aria-current={page === "menu" || note(page) ? "page" : undefined}><Icon name="menu" />{t("মেনু", "Menu")}<Badge count={trouble} /></a>
+        <QuickLook />
       </nav>
       {isFinding && <Find pages={PAGES} onClose={() => setFinding(false)} />}
       {isSwitching && <Switch current={address} known={known} onClose={() => setSwitching(false)} />}
@@ -170,11 +179,11 @@ function Panel({ address }: { address: string }) {
 }
 
 /** How many alerts there are at the moment */
-const Badge = ({ count }: { count: number }) => count > 0 && <span className="badge" aria-label={`${count}টা alert চলছে`}>{count}</span>;
+const Badge = ({ count }: { count: number }) => count > 0 && <span className="badge" aria-label={t(`${count}টা alert চলছে`, `${plural(count, "alert", "alerts")} now`)}>{count}</span>;
 
 const Menu = ({ trouble }: { trouble: number }) => (
   <>
-    <div className="top"><h1>মেনু</h1></div>
+    <div className="top"><h1>{t("মেনু", "Menu")}</h1><QuickLook /></div>
     {GROUPS.map(([title, pages]) => (
       <section key={title} className="group">
         <h2 className="soft">{title}</h2>
@@ -182,7 +191,7 @@ const Menu = ({ trouble }: { trouble: number }) => (
           {pages.map(([path, icon, name]) => note(path) && (
             <li key={path}><Go href={`#/${path}`} icon={icon} title={name} note={note(path)!}>{path === "alerts" && <Badge count={trouble} />}</Go></li>
           ))}
-          {pages.some(([path]) => path === "account") && <li><button className="row" onClick={() => signOut()}><Icon name="out" /><b className="text">বের হোন</b></button></li>}
+          {pages.some(([path]) => path === "account") && <li><button className="row" onClick={() => signOut()}><Icon name="out" /><b className="text">{t("বের হোন", "Sign out")}</b></button></li>}
         </ul>
       </section>
     ))}

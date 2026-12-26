@@ -2,18 +2,19 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type FormE
 import type { Status, TenantStatus } from "./api";
 import { count } from "./format";
 import { Icon, type IconName } from "./icons";
+import { t } from "./lang";
 import { message } from "./server";
 
 export const STATUS: Record<Status, string> = {
-  allowed: "চলেছে",
-  blocked: "Block",
-  rate_limited: "সীমা পার",
-  error: "ব্যর্থ",
+  allowed: t("চলেছে", "Allowed"),
+  blocked: t("Block", "Blocked"),
+  rate_limited: t("সীমা পার", "Limited"),
+  error: t("ব্যর্থ", "Failed"),
 };
 
 export const TENANT: Record<TenantStatus, string> = {
-  active: "সক্রিয়",
-  inactive: "মেয়াদ শেষ",
+  active: t("সক্রিয়", "Active"),
+  inactive: t("মেয়াদ শেষ", "Expired"),
   suspended: "Suspended",
 };
 
@@ -48,7 +49,7 @@ export function Tabs<T extends string>(props: {
 
 /** The main numbers. The chosen one is in the chart below. */
 export const Figures = <T extends string>(props: { value: T; options: [value: T, name: string, figure: string, note?: string][]; onChange: (value: T) => void }) => (
-  <div className="figs" role="group" aria-label="গ্রাফে কী দেখাবে">
+  <div className="figs" role="group" aria-label={t("গ্রাফে কী দেখাবে", "What the chart shows")}>
     {props.options.map(([value, name, figure, note]) => (
       <button key={value} aria-pressed={value === props.value} onClick={() => props.onChange(value)}>
         <span>{name}</span><b>{figure}</b>{note && <small>{note}</small>}
@@ -106,7 +107,7 @@ export function Sheet(props: { over?: string; title: string; onClose: () => void
             {props.over && <small className="soft">{props.over}</small>}
             <h2><Name>{props.title}</Name></h2>
           </div>
-          <button className="tool" aria-label="বন্ধ করুন" onClick={close}><Icon name="close" /></button>
+          <button className="tool" aria-label={t("বন্ধ করুন", "Close")} onClick={close}><Icon name="close" /></button>
         </div>
         {props.children}
       </div>
@@ -207,7 +208,7 @@ export function Toast() {
   };
   return (
     <div className="toast" role="status" popover="manual" ref={ref}>
-      {now && <p><span>{now.text}</span>{now.undo && <button onClick={undo}>ফেরান</button>}</p>}
+      {now && <p><span>{now.text}</span>{now.undo && <button onClick={undo}>{t("ফেরান", "Undo")}</button>}</p>}
     </div>
   );
 }

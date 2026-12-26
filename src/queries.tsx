@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueries, type Query, type Status } from "./api";
-import { clock, count, day, isAddress, ms } from "./format";
+import { clock, count, day, isAddress, ms, plural } from "./format";
 import { Icon } from "./icons";
+import { t } from "./lang";
 import { Name, Pill, Problem, say, Sheet, STATUS, Tabs, useWork } from "./parts";
 import { send } from "./server";
 
-const RESULTS: [Status | "", string][] = [["", "সব"], ...(Object.entries(STATUS) as [Status, string][])];
+const RESULTS: [Status | "", string][] = [["", t("সব", "All")], ...(Object.entries(STATUS) as [Status, string][])];
 
 export function Queries({ search }: { search: string }) {
   const filter = new URLSearchParams(search);
@@ -24,31 +25,31 @@ export function Queries({ search }: { search: string }) {
   return (
     <>
       <div className="top">
-        <h1>Query</h1>
-        <span className={isLive ? "live" : "live off"}>{isLive ? "লাইভ" : "থামানো"}</span>
-        <button className="btn" onClick={() => setLive(!isLive)}><Icon name={isLive ? "pause" : "play"} />{isLive ? "থামান" : "চালু করুন"}</button>
+        <h1>{t("Query", "Queries")}</h1>
+        <span className={isLive ? "live" : "live off"}>{isLive ? t("লাইভ", "Live") : t("থামানো", "Paused")}</span>
+        <button className="btn" onClick={() => setLive(!isLive)}><Icon name={isLive ? "pause" : "play"} />{isLive ? t("থামান", "Pause") : t("চালু করুন", "Resume")}</button>
       </div>
       <div className="tools">
         <Search value={text} onChange={(text) => change(isAddress(text) ? { client: text, name: "" } : { name: text, client: "" })} />
-        <Tabs label="কোন query" value={status} options={RESULTS} onChange={(status) => change({ status })} />
+        <Tabs label={t("কোন query", "Which queries")} value={status} options={RESULTS} onChange={(status) => change({ status })} />
       </div>
       {["tenant", "type"].some((field) => filter.get(field)) && (
         <div className="only">
-          {[["tenant", "Tenant"], ["type", "ধরন"]].map(([field, name]) => filter.get(field!) && (
-            <button key={field} className="btn" aria-label={`${name} ${filter.get(field!)}, বাদ দিন`} onClick={() => change({ [field!]: "" })}>
+          {[["tenant", "Tenant"], ["type", t("ধরন", "Type")]].map(([field, name]) => filter.get(field!) && (
+            <button key={field} className="btn" aria-label={t(`${name} ${filter.get(field!)}, বাদ দিন`, `Remove ${name} ${filter.get(field!)}`)} onClick={() => change({ [field!]: "" })}>
               <span className="soft">{name}</span>{filter.get(field!)}<Icon name="close" />
             </button>
           ))}
         </div>
       )}
-      {filter.get("client") && <a className="link" href={`#/client?ip=${encodeURIComponent(filter.get("client")!)}`}>{filter.get("client")}-এর হিসাব ও ban</a>}
+      {filter.get("client") && <a className="link" href={`#/client?ip=${encodeURIComponent(filter.get("client")!)}`}>{t(<>{filter.get("client")}-এর হিসাব ও ban</>, <>Numbers and ban of {filter.get("client")}</>)}</a>}
       <Problem error={error} />
-      {lost > 0 && <p className="note">এত দ্রুত আসছে যে {count(lost)}টা query দেখানো যায়নি।</p>}
+      {lost > 0 && <p className="note">{t(<>এত দ্রুত আসছে যে {count(lost)}টা query দেখানো যায়নি।</>, <>They come so fast that {plural(lost, "query isn't", "queries aren't")} shown.</>)}</p>}
       {queries && queries.length > 0 && <QueryTable queries={queries} />}
       {queries?.length === 0 && (
-        <p className="empty">{/^[\d.]+$/.test(text) ? "এমন কিছু নেই। IP হলে পুরোটা লিখুন।" : "এমন কোনো query নেই।"}</p>
+        <p className="empty">{/^[\d.]+$/.test(text) ? t("এমন কিছু নেই। IP হলে পুরোটা লিখুন।", "Nothing found. Write the whole address of an IP.") : t("এমন কোনো query নেই।", "No such queries.")}</p>
       )}
-      {more && <button className="btn more" onClick={() => (setLive(false), void more())}>আরও পুরনো</button>}
+      {more && <button className="btn more" onClick={() => (setLive(false), void more())}>{t("আরও পুরনো", "Older ones")}</button>}
     </>
   );
 }
@@ -58,7 +59,7 @@ export function QueryTable({ queries }: { queries: Query[] }) {
   return (
     <>
       <div className="panel table queries">
-        <div className="head" aria-hidden="true"><span>কখন</span><span>নাম</span><span>ধরন</span><span>কে</span><span>ফল</span><span>কোথা থেকে</span><span>সময়</span></div>
+        <div className="head" aria-hidden="true"><span>{t("কখন", "When")}</span><span>{t("নাম", "Name")}</span><span>{t("ধরন", "Type")}</span><span>{t("কে", "Who")}</span><span>{t("ফল", "Result")}</span><span>{t("কোথা থেকে", "From")}</span><span>{t("সময়", "Time")}</span></div>
         <ul>
           {queries.map((query) => (
             <li key={`${query.id} ${query.time}`}>
@@ -96,8 +97,8 @@ function Search(props: { value: string; onChange: (value: string) => void }) {
     <input
       type="search"
       className="f"
-      placeholder="নাম বা IP দিয়ে খুঁজুন"
-      aria-label="খুঁজুন"
+      placeholder={t("নাম বা IP দিয়ে খুঁজুন", "Search for a name or an IP")}
+      aria-label={t("খুঁজুন", "Search")}
       autoCapitalize="off"
       value={text}
       onChange={(event) => setText(event.target.value)}
@@ -124,31 +125,31 @@ function reason(query: Query): string {
   const source = upstream?.id ?? (cached ? "cache" : null);
   switch (status) {
     case "blocked":
-      if (rule) return rule.list ? `“${rule.list}” list-এ এই নাম আটকানো আছে।` : "সার্ভারের একটা নিয়মে এই নাম আটকানো আছে।";
-      if (source) return `${source} কোনো আসল ঠিকানা দেয়নি। আটকানো নামের বেলায় সার্ভার এমন উত্তর দেয়।`;
-      return "সার্ভারের কনফিগে এমন query আটকানো আছে।";
+      if (rule) return rule.list ? t(`“${rule.list}” list-এ এই নাম আটকানো আছে।`, `The list “${rule.list}” blocks this name.`) : t("সার্ভারের একটা নিয়মে এই নাম আটকানো আছে।", "A rule of the server blocks this name.");
+      if (source) return t(`${source} কোনো আসল ঠিকানা দেয়নি। আটকানো নামের বেলায় সার্ভার এমন উত্তর দেয়।`, `${source} gave no real address. Servers answer like this for blocked names.`);
+      return t("সার্ভারের কনফিগে এমন query আটকানো আছে।", "The configuration of the server blocks such queries.");
     case "rate_limited":
-      return "যতটা পাঠানো যায়, এই client তার চেয়ে বেশি query পাঠিয়েছে।";
+      return t("যতটা পাঠানো যায়, এই client তার চেয়ে বেশি query পাঠিয়েছে।", "This client has sent more queries than it may.");
     case "error":
-      return source && rcode ? `${source} থেকে ${rcode} এসেছে।` : "কোনো upstream সার্ভার উত্তর দেয়নি।";
+      return source && rcode ? t(`${source} থেকে ${rcode} এসেছে।`, `${source} answered ${rcode}.`) : t("কোনো upstream সার্ভার উত্তর দেয়নি।", "No upstream server answered.");
     case "allowed":
-      if (rcode === "NXDOMAIN") return `${source ?? "এই সার্ভার"} বলছে, এমন কোনো নাম নেই।`;
-      if (cached) return "উত্তর cache-এ ছিল, তাই বাইরে যেতে হয়নি।";
-      return source ? `${source} উত্তর দিয়েছে।` : "উত্তরটা এই সার্ভারেরই জানা।";
+      if (rcode === "NXDOMAIN") return t(`${source ?? "এই সার্ভার"} বলছে, এমন কোনো নাম নেই।`, `${source ?? "This server"} says that there is no such name.`);
+      if (cached) return t("উত্তর cache-এ ছিল, তাই বাইরে যেতে হয়নি।", "The answer was in the cache, so nobody had to be asked.");
+      return source ? t(`${source} উত্তর দিয়েছে।`, `${source} answered.`) : t("উত্তরটা এই সার্ভারেরই জানা।", "This server knows the answer itself.");
   }
 }
 
 function Details({ query, onClose }: { query: Query; onClose: () => void }) {
   const { rule, upstream } = query;
   const facts: [string, string | null | undefined][] = [
-    ["কে", query.client],
+    [t("কে", "Who"), query.client],
     ["Tenant", query.tenant],
-    ["কখন", when(query.time)],
-    ["কত সময়ে", ms(query.elapsed_ms)],
-    ["ধরন", query.type],
-    ["উত্তর", query.rcode],
+    [t("কখন", "When"), when(query.time)],
+    [t("কত সময়ে", "Took"), ms(query.elapsed_ms)],
+    [t("ধরন", "Type"), query.type],
+    [t("উত্তর", "Answer"), query.rcode],
     ["Upstream", upstream && `${upstream.id}, ${ms(upstream.elapsed_ms)}`],
-    ["পথ", query.listener],
+    [t("পথ", "Path"), query.listener],
     ["Group", rule?.group],
   ];
   return (
@@ -161,14 +162,14 @@ function Details({ query, onClose }: { query: Query; onClose: () => void }) {
       </dl>
       {query.answers.length > 0 && (
         <>
-          <h2 className="sub">যে উত্তর গেছে</h2>
+          <h2 className="sub">{t("যে উত্তর গেছে", "The answer")}</h2>
           <code className="lu">{query.answers.map((answer, index) => <span key={index}>{answer}</span>)}</code>
         </>
       )}
       <div className="foot">
         <div className="acts">
-          <a className="btn" href={`#/queries?name=${encodeURIComponent(query.name)}`} onClick={onClose}>এই নামের সব</a>
-          <a className="btn" href={`#/client?ip=${encodeURIComponent(query.client)}`} onClick={onClose}>এই client</a>
+          <a className="btn" href={`#/queries?name=${encodeURIComponent(query.name)}`} onClick={onClose}>{t("এই নামের সব", "All of this name")}</a>
+          <a className="btn" href={`#/client?ip=${encodeURIComponent(query.client)}`} onClick={onClose}>{t("এই client", "This client")}</a>
         </div>
         <Decide query={query} onDone={onClose} />
       </div>
@@ -184,14 +185,14 @@ function Decide({ query, onDone }: { query: Query; onDone: () => void }) {
   const decide = () =>
     run(async () => {
       const { name } = await send<{ name: string }>("POST", "names", { name: query.name, kind });
-      say(kind === "block" ? `${name} সবার জন্য বন্ধ` : `${name} সবার জন্য খোলা`, () => send("DELETE", `names/${encodeURIComponent(name)}`));
+      say(kind === "block" ? t(`${name} সবার জন্য বন্ধ`, `${name} is blocked for everyone`) : t(`${name} সবার জন্য খোলা`, `${name} is open for everyone`), () => send("DELETE", `names/${encodeURIComponent(name)}`));
       onDone();
     });
   return (
     <>
       <div className="acts">
         <button className={kind === "block" ? "btn kill" : "btn go"} disabled={isBusy} onClick={() => void decide()}>
-          {kind === "block" ? "নামটা block করুন" : "নামটা allow করুন"}
+          {kind === "block" ? t("নামটা block করুন", "Block this name") : t("নামটা allow করুন", "Allow this name")}
         </button>
       </div>
       <Problem error={error} />

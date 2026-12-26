@@ -22,6 +22,10 @@ routedns-rs itself, and the browser talks to
 | Server | Version, listeners, certificates, and response times and errors of each upstream server, and the links with other servers and their encryption |
 | System | Processor, memory, load, disk and network of the machine, now and over time, and what routedns-rs uses of them |
 | Account | Password, codes of an app (2FA), passkeys, and signing out other devices |
+| Guide and API | How to do the usual things, and every request of the API with an example. They can be tried there |
+
+It is in Bengali and English, for day and night. Texts are next to each other in the
+code: `t("বাংলা", "English")`.
 
 The search at the top, or the keys `/` and Ctrl+K, finds names, addresses, tenants
 and pages.

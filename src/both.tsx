@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useEach, type Answer } from "./api";
 import { count } from "./format";
 import { Icon } from "./icons";
+import { t } from "./lang";
 import { Entry } from "./login";
 import { Go, Problem, say, Sheet, Text, useWork } from "./parts";
 import { allServers, ApiError, brief, Ended, message, nameOf, reach, switchTo, type Server } from "./server";
@@ -11,7 +12,7 @@ import { allServers, ApiError, brief, Ended, message, nameOf, reach, switchTo, t
 type Work = (to: Server) => Promise<unknown>;
 
 /** The first letter is small, for the middle of a sentence. */
-export const everyServer = (number: number) => (number === 2 ? "দুই সার্ভারেই" : `${count(number)} সার্ভারেই`);
+export const everyServer = (number: number) => (number === 2 ? t("দুই সার্ভারেই", "on both servers") : t(`${count(number)} সার্ভারেই`, `on all ${count(number)} servers`));
 const names = (servers: Server[]) => servers.map(({ url }) => nameOf(url)).join(", ");
 
 /** Such as "[bans] isn't configured". Then there is nothing to change. */
@@ -42,7 +43,7 @@ interface Change {
 
 const attempt = async (server: Server, work: Work): Promise<Result> => {
   try {
-    if (!server.token) throw new Ended("আগে ঢুকতে হবে।");
+    if (!server.token) throw new Ended(t("আগে ঢুকতে হবে।", "Sign in first."));
     if (allServers().length > 1) await reach(server);
     await work(server);
     return { server, problem: null };
@@ -110,25 +111,25 @@ export function HalfDone() {
     done(change, next.map(({ server }) => server), change.undo);
   };
   return (
-    <Sheet over={change.text} title="সব সার্ভারে হয়নি" onClose={() => tell(null)}>
+    <Sheet over={change.text} title={t("সব সার্ভারে হয়নি", "It didn't work on all servers")} onClose={() => tell(null)}>
       <ul className="steps where-done">
         {results.map(({ server, problem }) => (
           <li key={server.url} className={problem ? "wrong" : "good"}>
             <Icon name={problem ? "close" : "yes"} />
-            <span className="text"><b>{nameOf(server.url)}</b><small>{problem ? brief(problem) : "হয়েছে"}</small></span>
-            {problem instanceof Ended ? <button className="btn go" onClick={() => setEntering(server.url)}>ঢুকুন</button>
-              : problem ? <button className="btn go" disabled={busy !== null} onClick={() => void again(server.url)}>{busy === server.url ? "হচ্ছে…" : "আবার চেষ্টা"}</button> : null}
+            <span className="text"><b>{nameOf(server.url)}</b><small>{problem ? brief(problem) : t("হয়েছে", "Done")}</small></span>
+            {problem instanceof Ended ? <button className="btn go" onClick={() => setEntering(server.url)}>{t("ঢুকুন", "Sign in")}</button>
+              : problem ? <button className="btn go" disabled={busy !== null} onClick={() => void again(server.url)}>{busy === server.url ? t("হচ্ছে…", "Working…") : t("আবার চেষ্টা", "Try again")}</button> : null}
           </li>
         ))}
       </ul>
-      {!change.isUnseen && <p className="note">পরেও করা যাবে। সার্ভারটা ফিরলে এই পাতায় অমিল দেখাবে, সেখান থেকে মেলাতে পারবেন।</p>}
+      {!change.isUnseen && <p className="note">{t("পরেও করা যাবে। সার্ভারটা ফিরলে এই পাতায় অমিল দেখাবে, সেখান থেকে মেলাতে পারবেন।", "This can wait. When the server is back, this page shows the difference, and you can settle it there.")}</p>}
       {entering && <Entry url={entering} onClose={() => setEntering(null)} onDone={() => (setEntering(null), void again(entering))} />}
     </Sheet>
   );
 }
 
 /** Says where a change will happen, if there are several servers. */
-export const Where = ({ at }: { at: Server[] }) => at.length > 1 && <p className="at"><Icon name="server" /><span><b>{everyServer(at.length)}</b> হবে: {names(at)}</span></p>;
+export const Where = ({ at }: { at: Server[] }) => at.length > 1 && <p className="at"><Icon name="server" /><span>{t(<><b>{everyServer(at.length)}</b> হবে: {names(at)}</>, <>This happens <b>{everyServer(at.length)}</b>: {names(at)}</>)}</span></p>;
 
 /** Servers that a page of all servers can't show */
 export function Unseen({ answers }: { answers: Answer<unknown>[] }) {
@@ -141,8 +142,8 @@ export function Unseen({ answers }: { answers: Answer<unknown>[] }) {
       <ul className="warns">
         {lost.map(({ server, brief, isEnded }) => (
           <li key={server.url} className="row">
-            <Text icon="alert" title={isEnded ? `${nameOf(server.url)}-এ ঢোকা নেই` : `${nameOf(server.url)}: ${brief}`} note="এর কিছু এখানে দেখা যাচ্ছে না। এখন কিছু বদলালে পরে মেলাতে হবে।" />
-            {isEnded && <button className="btn" onClick={() => setEntering(server.url)}>ঢুকুন</button>}
+            <Text icon="alert" title={isEnded ? t(`${nameOf(server.url)}-এ ঢোকা নেই`, `Not signed in to ${nameOf(server.url)}`) : `${nameOf(server.url)}: ${brief}`} note={t("এর কিছু এখানে দেখা যাচ্ছে না। এখন কিছু বদলালে পরে মেলাতে হবে।", "Nothing of it is shown here. What you change now has to be settled later.")} />
+            {isEnded && <button className="btn" onClick={() => setEntering(server.url)}>{t("ঢুকুন", "Sign in")}</button>}
           </li>
         ))}
       </ul>
@@ -153,7 +154,7 @@ export function Unseen({ answers }: { answers: Answer<unknown>[] }) {
 
 /** Leads to the server that has what this one doesn't. */
 export const Elsewhere = ({ path }: { path: string }) =>
-  useEach(path, 60).here.filter(({ data }) => data).map(({ server: { url } }) => <button key={url} className="btn go" onClick={() => switchTo(url)}>{nameOf(url)}-তে দেখুন</button>);
+  useEach(path, 60).here.filter(({ data }) => data).map(({ server: { url } }) => <button key={url} className="btn go" onClick={() => switchTo(url)}>{t(<>{nameOf(url)}-তে দেখুন</>, <>See it on {nameOf(url)}</>)}</button>);
 
 /** Something that isn't the same on all servers */
 export interface Difference {
@@ -169,9 +170,10 @@ export interface Difference {
 }
 
 /** On a button, like "দুটোতেই ban" */
-export const onAll = (what: string) => `${allServers().length === 2 ? "দুটোতেই" : "সবগুলোতে"} ${what}`;
+export const onAll = (what: string) =>
+  allServers().length === 2 ? t(`দুটোতেই ${what}`, `${what} on both`) : t(`সবগুলোতে ${what}`, `${what} on all`);
 
-export const only = (has: Server[]) => `শুধু ${names(has)}`;
+export const only = (has: Server[]) => t(`শুধু ${names(has)}`, `only on ${names(has)}`);
 
 /** One line that leads to all of them. */
 export function Differences({ title, all, onChange }: { title: string; all: Difference[]; onChange: () => void }) {
@@ -180,37 +182,37 @@ export function Differences({ title, all, onChange }: { title: string; all: Diff
   if (all.length === 0 && !isOpen) return null;
   const settle = (one: Difference, isAdded: boolean) =>
     run(async () => {
-      await everywhere({ text: `${one.title} এখন সব সার্ভারে এক`, work: isAdded ? one.add : one.remove, at: isAdded ? one.lacks : one.has, onChange });
+      await everywhere({ text: t(`${one.title} এখন সব সার্ভারে এক`, `${one.title} is the same on all servers now`), work: isAdded ? one.add : one.remove, at: isAdded ? one.lacks : one.has, onChange });
       if (all.length === 1) setOpen(false);
     });
   const settleAll = () =>
     run(async () => {
       for (const one of all) for (const server of one.lacks) await one.add(server);
-      say("সব মিলেছে");
+      say(t("সব মিলেছে", "Everything is the same now"));
       setOpen(false);
     }).finally(onChange);
   return (
     <>
       {all.length > 0 && (
-        <ul className="warns"><li><Go icon="alert" title={title} note="দেখে মিলিয়ে নিন" onClick={() => setOpen(true)} /></li></ul>
+        <ul className="warns"><li><Go icon="alert" title={title} note={t("দেখে মিলিয়ে নিন", "Have a look and settle it")} onClick={() => setOpen(true)} /></li></ul>
       )}
       {isOpen && (
-        <Sheet title="সার্ভারে সার্ভারে অমিল" onClose={() => setOpen(false)}>
+        <Sheet title={t("সার্ভারে সার্ভারে অমিল", "Differences between servers")} onClose={() => setOpen(false)}>
           <Problem error={error} />
           <ul className="rows differ">
             {all.map((one) => (
               <li key={one.title}>
                 <b>{one.title}</b>
-                <small>{one.note && `${one.note}, `}{only(one.has)}-তে</small>
+                <small>{t(<>{one.note && `${one.note}, `}{only(one.has)}-তে</>, <>{one.note && `${one.note}, `}{only(one.has)}</>)}</small>
                 <div className="acts">
                   <button className="btn" disabled={isBusy} onClick={() => void settle(one, false)}>{one.removeText}</button>
                   <button className="btn" disabled={isBusy} onClick={() => void settle(one, true)}>{one.addText}</button>
                 </div>
               </li>
             ))}
-            {all.length === 0 && <li className="empty">সব এক আছে।</li>}
+            {all.length === 0 && <li className="empty">{t("সব এক আছে।", "Everything is the same.")}</li>}
           </ul>
-          {all.length > 1 && <div className="foot"><div className="acts"><button className="btn go" disabled={isBusy} onClick={() => void settleAll()}>{isBusy ? "হচ্ছে…" : `${count(all.length)}টাই সব সার্ভারে রাখুন`}</button></div></div>}
+          {all.length > 1 && <div className="foot"><div className="acts"><button className="btn go" disabled={isBusy} onClick={() => void settleAll()}>{isBusy ? t("হচ্ছে…", "Working…") : t(`${count(all.length)}টাই সব সার্ভারে রাখুন`, `Keep all ${count(all.length)} on all servers`)}</button></div></div>}
         </Sheet>
       )}
     </>

@@ -1,5 +1,6 @@
 // Passkeys: turns what browsers have into what the API of routedns-rs takes.
 
+import { t } from "./lang";
 import { ask, send, signIn } from "./server";
 
 export const hasPasskeys = "PublicKeyCredential" in globalThis;
@@ -16,8 +17,8 @@ export function decode(text: string): Uint8Array<ArrayBuffer> {
 /** Browsers don't say much about why it failed. */
 function explain(problem: unknown): never {
   const name = problem instanceof DOMException ? problem.name : "";
-  if (name === "NotAllowedError" || name === "AbortError") throw new Error("Passkey দেওয়া হয়নি, বা সময় শেষ হয়ে গেছে।");
-  if (name === "InvalidStateError") throw new Error("এই ডিভাইসের passkey আগে থেকেই যোগ করা আছে।");
+  if (name === "NotAllowedError" || name === "AbortError") throw new Error(t("Passkey দেওয়া হয়নি, বা সময় শেষ হয়ে গেছে।", "No passkey was given, or it took too long."));
+  if (name === "InvalidStateError") throw new Error(t("এই ডিভাইসের passkey আগে থেকেই যোগ করা আছে।", "This device has a passkey here already."));
   throw problem;
 }
 
@@ -52,7 +53,7 @@ export async function addPasskey(name: string, password: string, known: string[]
   const passkey = (await navigator.credentials.create({ publicKey }).catch(explain)) as PublicKeyCredential;
   const response = passkey.response as AuthenticatorAttestationResponse;
   const key = response.getPublicKey();
-  if (!key) throw new Error("এই ধরনের passkey চলে না।");
+  if (!key) throw new Error(t("এই ধরনের passkey চলে না।", "This kind of passkey doesn't work."));
   await send("POST", "account/passkeys", {
     name,
     algorithm: response.getPublicKeyAlgorithm(),

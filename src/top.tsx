@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Row, Stats } from "./api";
 import { count, ms, share, short } from "./format";
+import { t } from "./lang";
 import { STATUS } from "./parts";
 
 type Table = keyof Stats["top"] | "status";
@@ -24,10 +25,10 @@ export function Top({ stats, tables }: { stats: Stats; tables: Tables }) {
   const most = Math.max(1, ...rows.map((row) => row.count));
   return (
     <section className="panel">
-      <div className="pick" role="group" aria-label="কীসের তালিকা">
+      <div className="pick" role="group" aria-label={t("কীসের তালিকা", "What to list")}>
         {tables.map(([one, name], index) => <button key={one} aria-pressed={index === chosen} onClick={() => setChosen(index)}>{name}</button>)}
       </div>
-      {rows.length === 0 && <p className="empty">এই সময়ে কিছু নেই</p>}
+      {rows.length === 0 && <p className="empty">{t("এই সময়ে কিছু নেই", "Nothing in this time")}</p>}
       <ul className="bars">
         {rows.slice(0, isOpen ? undefined : SHOWN).map((row) => {
           const name = table === "status" ? STATUS[row.value as keyof typeof STATUS] : row.value;
@@ -43,7 +44,7 @@ export function Top({ stats, tables }: { stats: Stats; tables: Tables }) {
           return <li key={row.value}>{page ? <a href={`#/${page}=${encodeURIComponent(row.value)}`}>{content}</a> : <div>{content}</div>}</li>;
         })}
       </ul>
-      {rows.length > SHOWN && <button className="link" onClick={() => setOpen(!isOpen)}>{isOpen ? "কম দেখুন" : `আরও ${count(rows.length - SHOWN)}টা`}</button>}
+      {rows.length > SHOWN && <button className="link" onClick={() => setOpen(!isOpen)}>{isOpen ? t("কম দেখুন", "Show less") : t(`আরও ${count(rows.length - SHOWN)}টা`, `${count(rows.length - SHOWN)} more`)}</button>}
     </section>
   );
 }

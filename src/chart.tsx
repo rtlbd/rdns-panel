@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clock, day } from "./format";
+import { t } from "./lang";
 
 /** Round numbers from zero to at least `highest`. */
 function ticks(highest: number): number[] {
@@ -116,7 +117,7 @@ export function Plot<P extends { time: string }>(props: PlotProps<P>) {
         ) : props.about ? (
           <span>{props.about}</span>
         ) : bins.length > 0 && (
-          <><span>{isDaily ? "আজ" : "এখন"}</span><b>{tell(bins[last]!)}</b></>
+          <><span>{isDaily ? t("আজ", "Today") : t("এখন", "Now")}</span><b>{tell(bins[last]!)}</b></>
         )}
         {props.names && <span className="key"><i />{props.names[0]} <i className="block" />{props.names[1]}</span>}
       </p>
@@ -127,7 +128,7 @@ export function Plot<P extends { time: string }>(props: PlotProps<P>) {
             height={height}
             role="img"
             tabIndex={0}
-            aria-label={`সময় ধরে হিসাব। ${bin ? `${when}: ${tell(bin)}` : "তীর চিহ্নের key দিয়ে একেকটা সময় দেখুন।"}`}
+            aria-label={t(`সময় ধরে হিসাব। ${bin ? `${when}: ${tell(bin)}` : "তীর চিহ্নের key দিয়ে একেকটা সময় দেখুন।"}`, `Values over time. ${bin ? `${when}: ${tell(bin)}` : "Use the arrow keys to go through them."}`)}
             onPointerDown={(event) => move(position(event, pitch))}
             onPointerMove={(event) => move(position(event, pitch))}
             onPointerLeave={() => setActive(null)}
@@ -160,7 +161,7 @@ export function Plot<P extends { time: string }>(props: PlotProps<P>) {
             {bins.length > 1 && marks(bins, isLong, room / 70).filter(({ index }) => x(index) < width - 74).map(({ index, time }) => (
               <text key={index} x={x(index)} y={height - 4}>{isLong ? day(time) : clock(time)}</text>
             ))}
-            <text x={width} y={height - 4} textAnchor="end">এখন</text>
+            <text x={width} y={height - 4} textAnchor="end">{t("এখন", "Now")}</text>
           </svg>
         )}
       </div>

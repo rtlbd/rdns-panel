@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useData, type Ban, type Stats, type Tenant } from "./api";
-import { count, isAddress } from "./format";
+import { count, isAddress, plural } from "./format";
 import { Icon, type IconName } from "./icons";
+import { t } from "./lang";
 import { Go, TENANT } from "./parts";
 
 interface Found {
@@ -38,7 +39,7 @@ export function Find({ pages, onClose }: { pages: Page[]; onClose: () => void })
     <dialog
       ref={dialog}
       className="find"
-      aria-label="সব জায়গায় খুঁজুন"
+      aria-label={t("সব জায়গায় খুঁজুন", "Search everywhere")}
       onClose={onClose}
       onKeyDown={move}
       onClick={(event) => event.target === dialog.current && dialog.current.close()}
@@ -48,18 +49,18 @@ export function Find({ pages, onClose }: { pages: Page[]; onClose: () => void })
         <input
           type="text"
           enterKeyHint="go"
-          placeholder="নাম, IP, tenant বা পাতা"
-          aria-label="কী খুঁজছেন"
+          placeholder={t("নাম, IP, tenant বা পাতা", "Name, IP, tenant or page")}
+          aria-label={t("কী খুঁজছেন", "What to look for")}
           autoCapitalize="off"
           autoComplete="off"
           spellCheck={false}
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
-        <button type="button" className="tool" aria-label="বন্ধ করুন" onClick={() => dialog.current!.close()}><Icon name="close" /></button>
+        <button type="button" className="tool" aria-label={t("বন্ধ করুন", "Close")} onClick={() => dialog.current!.close()}><Icon name="close" /></button>
       </form>
       {found.length > 0 && <ul className="list" onClick={onClose}>{found.map((one) => <li key={one.href}><Go {...one} /></li>)}</ul>}
-      {wanted && found.length === 0 && <p className="empty">এমন কিছু নেই।</p>}
+      {wanted && found.length === 0 && <p className="empty">{t("এমন কিছু নেই।", "Nothing found.")}</p>}
     </dialog>
   );
 }
@@ -74,7 +75,7 @@ function search(wanted: string, pages: Page[], stats: Stats | null, tenants: Ten
   const addresses = wanted.length > 1 ? [...new Set([...counts.keys(), ...banned])].filter((ip) => ip !== wanted && has(ip)) : [];
   const clients = [...(isWhole ? [wanted] : []), ...addresses.slice(0, 4)].map((ip): Found => {
     const queries = counts.get(ip);
-    const notes = ["Client", banned.has(ip) && "ban আছে", queries && `24 ঘণ্টায় ${count(queries)}টা query`];
+    const notes = ["Client", banned.has(ip) && t("ban আছে", "banned"), queries && t(`24 ঘণ্টায় ${count(queries)}টা query`, `${plural(queries, "query", "queries")} in 24 hours`)];
     return { href: link("client?ip", ip), icon: "device", title: ip, note: notes.filter(Boolean).join(", ") };
   });
   const names = new Map([...(stats?.top.names ?? []), ...(stats?.top.blocked_names ?? [])].map((row) => [row.value, row.count]));
@@ -82,13 +83,13 @@ function search(wanted: string, pages: Page[], stats: Stats | null, tenants: Ten
   return [
     ...(isWhole ? clients : []),
     ...pages.filter(([path, , name, words]) => [path, name, words].some(has)).slice(0, 3)
-      .map(([path, icon, name]): Found => ({ href: `#/${path}`, icon, title: name, note: "পাতা" })),
+      .map(([path, icon, name]): Found => ({ href: `#/${path}`, icon, title: name, note: t("পাতা", "Page") })),
     ...tenants.filter(({ code }) => has(code)).slice(0, 4)
       .map(({ code, status }): Found => ({ href: link("tenants?code", code), icon: "users", title: code, note: `Tenant, ${TENANT[status]}` })),
     ...(isWhole ? [] : clients),
     ...[...names].filter(([name]) => name !== wanted && has(name)).slice(0, 5)
-      .map(([name, queries]): Found => ({ href: link("queries?name", name), icon: "list", title: name, note: `24 ঘণ্টায় ${count(queries)}টা query` })),
-    ...(isName ? [{ href: link("queries?name", wanted), icon: "search", title: wanted, note: "নামে এটা আছে এমন সব query" } as const] : []),
-    ...(isName && /[^.]\.[^.]/.test(wanted) ? [{ href: link("lists?check", wanted), icon: "book", title: wanted, note: "নামটা চলে না বন্ধ, যাচাই করুন" } as const] : []),
+      .map(([name, queries]): Found => ({ href: link("queries?name", name), icon: "list", title: name, note: t(`24 ঘণ্টায় ${count(queries)}টা query`, `${plural(queries, "query", "queries")} in 24 hours`) })),
+    ...(isName ? [{ href: link("queries?name", wanted), icon: "search", title: wanted, note: t("নামে এটা আছে এমন সব query", "All queries with this in the name") } as const] : []),
+    ...(isName && /[^.]\.[^.]/.test(wanted) ? [{ href: link("lists?check", wanted), icon: "book", title: wanted, note: t("নামটা চলে না বন্ধ, যাচাই করুন", "Check whether the name works or is blocked") } as const] : []),
   ];
 }
