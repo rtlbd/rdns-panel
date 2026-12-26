@@ -5,7 +5,7 @@ import { Account } from "./account";
 import { Alerts } from "./alerts";
 import { useEach, type Alerts as AlertsData, type ServerStatus } from "./api";
 import { Bans } from "./bans";
-import { HalfDone } from "./both";
+import { forgetHalf, HalfDone } from "./both";
 import { Client } from "./client";
 import { Dashboard } from "./dashboard";
 import { Diagnose } from "./diagnose";
@@ -64,6 +64,10 @@ function useHash(): string {
 
 function App() {
   const { servers, server, url, problem } = useServer();
+  const isOut = !servers.some(({ token }) => token);
+  useEffect(() => {
+    if (isOut) forgetHalf();
+  }, [isOut]);
   // Nothing of one server should stay for the next.
   return server?.token ? <Panel key={url} address={url} /> : <Login key={url} address={url} problem={problem} others={servers.filter((one) => one.token)} onSwitch={switchTo} />;
 }

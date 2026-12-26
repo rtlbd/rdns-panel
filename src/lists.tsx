@@ -185,14 +185,14 @@ export function Lists({ search }: { search: string }) {
                 const broken = isOn(list) && list.on.find(({ one }) => one.error);
                 return (
                   <li key={key} className={isOn(list) ? "with" : "with off"}>
-                    <button className="row" disabled={!main.id} onClick={() => setOpen(key)}>
+                    <button className="row" disabled={!main.id || !lists.isReady} onClick={() => setOpen(key)}>
                       <span className="text">
                         <b>{main.name}{list.lacks.length > 0 && <small className="only-on">{only(has(list))}</small>}</b>
                         <small className={broken ? "bad" : ""}>{broken && list.on.length > 1 ? `${nameOf(broken.server.url)}: ` : ""}{state(broken ? broken.one : main)}{!main.id && ", কনফিগে লেখা"}</small>
                       </span>
                     </button>
                     {main.id && (
-                      <button className="sw" role="switch" aria-checked={isOn(list)} aria-label={`${main.name} চালু`} disabled={work.isBusy} onClick={() => toggle(list)}><i /></button>
+                      <button className="sw" role="switch" aria-checked={isOn(list)} aria-label={`${main.name} চালু`} disabled={work.isBusy || !lists.isReady} onClick={() => toggle(list)}><i /></button>
                     )}
                   </li>
                 );
@@ -219,7 +219,7 @@ export function Lists({ search }: { search: string }) {
       </div>
       {checking !== null && <Check key={checking} asked={checking} onClose={endCheck} />}
       {current && <Details key={current.key} at={at} list={current} routes={routes} onClose={() => setOpen(null)} onChange={reload} />}
-      {currentName && <NameDetails at={at} one={currentName} routes={routes} onClose={() => setOpenName(null)} onChange={reload} />}
+      {currentName && <NameDetails at={at} one={currentName} servers={servers} routes={routes} onClose={() => setOpenName(null)} onChange={reload} />}
       {isAdding && <Add kind={kind} servers={servers} routes={routes} onClose={() => setAdding(false)} onChange={reload} />}
     </>
   );
@@ -307,7 +307,7 @@ function Details({ at, list, routes, onClose, onChange }: Props & { list: Shared
       })}
       <div className="acts">
         {!main.configured && <button className="btn kill" disabled={isBusy} onClick={() => void remove()}>মুছুন</button>}
-        <button className="btn" disabled={isBusy} onClick={() => void change("List আনা হয়েছে", (to) => send("POST", `${at}lists/${own(list, to).id}/refresh`, undefined, to))}>{isBusy ? "হচ্ছে…" : "এখনই আনুন"}</button>
+        <button className="btn" disabled={isBusy || !isOn(list)} onClick={() => void change("List আনা হয়েছে", (to) => send("POST", `${at}lists/${own(list, to).id}/refresh`, undefined, to), on.filter(({ one }) => one.enabled).map(({ server }) => server))}>{isBusy ? "হচ্ছে…" : "এখনই আনুন"}</button>
       </div>
       {main.configured && <p className="note">এটা কনফিগ ফাইলে লেখা, তাই এখান থেকে মোছা যায় না।</p>}
       <Problem error={error} />
@@ -315,14 +315,15 @@ function Details({ at, list, routes, onClose, onChange }: Props & { list: Shared
   );
 }
 
-function NameDetails({ at, one, routes, onClose, onChange }: Props & { one: Shared<Name> }) {
+function NameDetails({ at, one, servers, routes, onClose, onChange }: Props & { one: Shared<Name>; servers: Server[] }) {
   const { error, isBusy, run } = useWork();
   const { name, kind, note } = one.main;
   const move = (server: Server, route: string) =>
     void run(() => everywhere({ text: `এখন থেকে ${route} দিয়ে যাবে`, work: addName(at, one.main, () => route), onChange, at: [server] }));
   const remove = async () => {
-    const undo = addName(at, one.main, (to) => own(one, to).route);
-    if (await run(() => everywhere({ text: `${name} মোছা হয়েছে`, work: removeName(at, name), undo, onChange, at: has(one) }))) onClose();
+    const undo = addName(at, one.main, (to) => one.on.find(({ server }) => server.url === to.url)?.one.route);
+    // Also where it isn't known yet whether it has the name
+    if (await run(() => everywhere({ text: `${name} মোছা হয়েছে`, work: removeName(at, name), undo, onChange, at: servers }))) onClose();
   };
   return (
     <Sheet over="একক নাম" title={name} onClose={onClose}>

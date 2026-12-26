@@ -6,7 +6,7 @@ import { count } from "./format";
 import { Icon } from "./icons";
 import { Entry } from "./login";
 import { Go, Problem, say, Sheet, Text, useWork } from "./parts";
-import { allServers, ApiError, brief, Ended, message, nameOf, switchTo, type Server } from "./server";
+import { allServers, ApiError, brief, Ended, message, nameOf, reach, switchTo, type Server } from "./server";
 
 type Work = (to: Server) => Promise<unknown>;
 
@@ -43,6 +43,7 @@ interface Change {
 const attempt = async (server: Server, work: Work): Promise<Result> => {
   try {
     if (!server.token) throw new Ended("আগে ঢুকতে হবে।");
+    if (allServers().length > 1) await reach(server);
     await work(server);
     return { server, problem: null };
   } catch (problem) {
@@ -81,14 +82,18 @@ function tell(what: Half | null) {
   half = what;
   watching.forEach((changed) => changed());
 }
+export const halfDone = () => half;
 const subscribe = (changed: () => void) => {
   watching.add(changed);
   return () => void watching.delete(changed);
 };
 
+/** For the next one who signs in */
+export const forgetHalf = () => tell(null);
+
 /** What only worked on some servers */
 export function HalfDone() {
-  const now = useSyncExternalStore(subscribe, () => half);
+  const now = useSyncExternalStore(subscribe, halfDone);
   const [busy, setBusy] = useState<string | null>(null);
   const [entering, setEntering] = useState<string | null>(null);
   if (!now) return null;

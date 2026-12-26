@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Problem, Sheet, useWork } from "./parts";
-import { ApiError, find, hostOf, signIn, type Server } from "./server";
+import { ApiError, find, forget, hostOf, signIn, type Server } from "./server";
 import { hasPasskeys, signInWithPasskey } from "./webauthn";
 
 type Step = "address" | "login" | "setup";
@@ -28,6 +28,7 @@ export function Entry({ url = "", onClose, onDone }: { url?: string; onClose: ()
       <div className="stack">
         {!url && <p className="soft">প্রতিটা সার্ভারের একাউন্ট আলাদা। যোগ করলে suspend, ban আর BD ডোমেইন একবারেই সব সার্ভারে হবে।</p>}
         <Steps address={url} problem={null} onDone={onDone} />
+        {url && <button className="btn kill" onClick={() => (forget(url), onClose())}>প্যানেল থেকে সরান</button>}
       </div>
     </Sheet>
   );

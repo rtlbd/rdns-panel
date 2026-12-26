@@ -1,7 +1,7 @@
 // What routedns-rs answers, and hooks to get it.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { allServers, ApiError, brief, Ended, get, listen, message, useServer, type Server } from "./server";
+import { allServers, ApiError, brief, Ended, get, getSoon, listen, message, useServer, type Server } from "./server";
 
 export type Status = "allowed" | "blocked" | "rate_limited" | "error";
 
@@ -265,6 +265,8 @@ export interface Answer<T> {
   isEnded: boolean;
 }
 
+const UNKNOWN = { data: null, error: null, brief: "", isMissing: false, isEnded: false };
+
 /** The same as `useData`, from every server. One that is off doesn't hold up the others. */
 export function useEach<T>(path: string, seconds: number) {
   const { servers } = useServer();
@@ -278,7 +280,7 @@ export function useEach<T>(path: string, seconds: number) {
     const set = (url: string, to: Partial<Answer<T>>) =>
       setState((before) => {
         const answers = before.path === path ? before.answers : {};
-        const old = answers[url] ?? { data: null, error: null, brief: "", isMissing: false, isEnded: false };
+        const old = answers[url] ?? UNKNOWN;
         return { path, answers: { ...answers, [url]: { ...old, ...to } } };
       });
     const load = async () => {
@@ -286,7 +288,7 @@ export function useEach<T>(path: string, seconds: number) {
       await Promise.all(allServers().map(async (server) => {
         try {
           if (!server.token) throw new Ended("আগে ঢুকতে হবে।");
-          const data = await get<T>(path, abort.signal, server);
+          const data = await getSoon<T>(path, abort.signal, server);
           set(server.url, { data, error: null, brief: "", isMissing: false, isEnded: false });
         } catch (problem) {
           if (abort.signal.aborted) return;
@@ -306,14 +308,17 @@ export function useEach<T>(path: string, seconds: number) {
     };
   }, [path, seconds, round, sessions]);
   const answers = state.path === path ? state.answers : {};
-  const all: Answer<T>[] = servers.flatMap((server) => answers[server.url] ? [{ server, ...answers[server.url]! }] : []);
+  return { ...everyAnswer(servers, answers), reload };
+}
+
+export function everyAnswer<T>(servers: Server[], answers: Record<string, Omit<Answer<T>, "server">>) {
+  const all = servers.map((server): Answer<T> => ({ server, ...(answers[server.url] ?? UNKNOWN) }));
   return {
-    /** Only those that have answered, or failed to */
+    /** Without data and error if it hasn't answered yet */
     all,
-    /** Of those that are configured for it */
+    /** Those that are configured for it, as far as it's known. Changes have to reach slow ones too. */
     here: all.filter((one) => !one.isMissing),
-    isReady: all.length === servers.length,
-    reload,
+    isReady: all.every(({ data, error }) => data || error),
   };
 }
 

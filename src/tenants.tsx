@@ -151,7 +151,7 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
               {all.map(({ server, data, brief }) => (
                 <li key={server.url} className="row small">
                   <Icon name="server" />
-                  <span className="text"><b>{nameOf(server.url)}</b><small>{data ? (data.connections.length ? `${count(data.connections.length)}টা সংযোগ` : "যুক্ত নেই") : brief}</small></span>
+                  <span className="text"><b>{nameOf(server.url)}</b><small>{data ? (data.connections.length ? `${count(data.connections.length)}টা সংযোগ` : "যুক্ত নেই") : brief || "দেখা হচ্ছে"}</small></span>
                   {data && <span className={`pill ${data.status}`}>{TENANT[data.status]}</span>}
                 </li>
               ))}

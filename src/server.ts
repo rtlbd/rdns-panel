@@ -170,6 +170,10 @@ export class Ended extends Error {}
 /** It is off, or doesn't let this page in. */
 class Silent extends Error {}
 
+const isTimeout = (reason: unknown) => reason instanceof DOMException && reason.name === "TimeoutError";
+/** A server that is off may not even refuse. Browsers wait for minutes then. */
+const PATIENCE = 8_000;
+
 type To = { url: string; token: string | null };
 
 async function request(
@@ -188,7 +192,7 @@ async function request(
     credentials: "omit",
     signal: signal ?? null,
   }).catch((error: unknown) => {
-    if (signal?.aborted) throw error;
+    if (signal?.aborted && !isTimeout(signal.reason)) throw error;
     throw new Silent(
       `${to.url} থেকে উত্তর আসেনি। দেখুন সার্ভার চালু আছে কি না, আর তার [panel]-এর origins-এ ${window.location.origin} আছে কি না।`,
     );
@@ -197,8 +201,10 @@ async function request(
   const text = ((await response.json().catch(() => null)) as { error?: string } | null)?.error;
   if (response.status === 401 && to.token) {
     const why = "সময় শেষ, তাই আবার ঢুকতে হবে।";
-    const servers = ended(to.url);
-    change({ servers, ...(to.url === state.url && { problem: why }) });
+    // Somebody may have signed in again since it was sent.
+    if (state.servers.some(({ url, token }) => url === to.url && token === to.token)) {
+      change({ servers: ended(to.url), ...(to.url === state.url && { problem: why }) });
+    }
     throw new Ended(why);
   }
   throw new ApiError(translate(text) ?? `সার্ভার ${response.status} উত্তর দিয়েছে।`, response.status, text ?? "");
@@ -233,6 +239,16 @@ async function read<T>(response: Response): Promise<T> {
   }
   return (await response.json()) as T;
 }
+
+/** Fails soon if the server is off, before something is sent to it that takes a while. */
+export async function reach(to: Server) {
+  const response = await request("login", { to: { url: to.url, token: null }, signal: AbortSignal.timeout(PATIENCE) });
+  // An answer that nobody reads keeps its connection busy.
+  await response.text();
+}
+
+/** Like `get`, but doesn't wait for long. */
+export const getSoon = <T>(path: string, signal: AbortSignal, to: Server) => get<T>(path, AbortSignal.any([signal, AbortSignal.timeout(PATIENCE)]), to);
 
 export const get = async <T>(path: string, signal?: AbortSignal, to?: To) => read<T>(await request(path, { signal, ...(to && { to }) }));
 
