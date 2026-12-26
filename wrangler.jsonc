@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rdns-panel",
+  "compatibility_date": "2026-12-01",
+  // Only files. The browser talks to routedns-rs itself.
+  "assets": { "directory": "dist" }
+}
