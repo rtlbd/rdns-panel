@@ -17,6 +17,7 @@ routedns-rs itself, and the browser talks to
 | IP ban | Banned addresses, for a time or forever |
 | Why it doesn't work | What stops a tenant: the subscription, a ban, too many devices, DNS or the proxy, and what helps |
 | Proxy | Who gets through the SNI proxy and who doesn't, passes given by hand, and whether those without one are turned away |
+| Routes of names | Through which servers each name goes, in order, which one is used now, and which are off (needs `[site-routes]`, routedns-rs v0.6.0) |
 | Lists | Names for tenants with a subscription, blocklists and allowlists, and what happens to a name |
 | Server | Version, listeners, certificates, and response times and errors of each upstream server, and the links with other servers and their encryption |
 | System | Processor, memory, load, disk and network of the machine, now and over time, and what routedns-rs uses of them |

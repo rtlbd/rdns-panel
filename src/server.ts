@@ -222,6 +222,8 @@ const TEXTS: Record<string, string> = {
   "it took too long, try it again": "বেশি দেরি হয়েছে, আবার চেষ্টা করুন।",
   "this passkey exists already": "এই passkey আগে থেকেই আছে।",
   "not an IP address": "এটা সঠিক IP নয়।",
+  "this isn't a name such as *.example.com": "এটা সঠিক ডোমেইন নয়। যেমন *.mybank.example",
+  "this would be a whole top-level domain": "পুরো .com বা .bd নয়, একটা ডোমেইন লিখুন। যেমন *.mybank.example",
   "not found": "ঠিকানাটা routedns-rs-এর, কিন্তু তাতে [panel] চালু নেই, বা ভার্সন পুরনো।",
 };
 const translate = (text?: string) => text && (TEXTS[text] ?? text);

@@ -211,6 +211,32 @@ button.line:hover, .row:is(a, button:enabled):hover { background: linear-gradien
 .passes .pill { grid-area: state; justify-self: end; }
 :is(.passes .who, .refused .pill a, .verdict a) { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--edge); }
 
+/* Servers of a name */
+.sites .line { grid-template: "name state" "now now" "others others" / minmax(0, 1fr) auto; gap: 1px 12px; padding: 11px 0; }
+.sites .name { grid-area: name; }
+.sites .pill { grid-area: state; align-self: start; }
+.sites .now-at { grid-area: now; overflow-wrap: anywhere; font-size: 14.5px; }
+.sites .others-at { grid-area: others; color: var(--soft); font-size: 14px; }
+.order { list-style: none; margin: 0; padding: 0; }
+.order li { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 0; }
+.order li + li { border-top: 1px solid var(--line); }
+.order .text { flex: 1; overflow-wrap: anywhere; }
+.order small { display: block; color: var(--soft); }
+.order :is(.btn, .pill, .tool) { flex: none; }
+.order .tool { margin-inline: -6px; }
+.number { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--edge); color: var(--soft); font-size: 13.5px; font-style: normal; line-height: 1; }
+.current .number { border-color: var(--ink); background: var(--ink); color: #fff; }
+.dead .number { border-color: var(--bad); color: var(--bad); }
+.order.below { margin-top: 16px; border: solid var(--line); border-width: 1px 0; }
+.order + .btn { margin-top: 10px; }
+.adding { padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--faint); }
+.adding .seg { background: #fff; }
+.used { display: flex; flex-wrap: wrap; gap: 8px; }
+.used small { flex-basis: 100%; }
+.used .btn { font-weight: 450; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.unlisted { display: grid; gap: 12px; margin-top: 12px; padding: 12px 14px; border: 1px solid #ecd6a6; border-radius: 8px; background: #fffaf0; }
+
 /* Proxy, and why something doesn't work */
 .mode { display: grid; gap: 8px; padding-bottom: 14px; }
 .asking { display: grid; gap: 12px; padding-bottom: 16px; }
@@ -434,6 +460,8 @@ dialog.find[open] { animation: none; }
   .refused .often small { display: none; }
   .passes :is(.line, .head) { grid-template: auto / minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) 140px; }
   .passes .pill { justify-self: start; }
+  .sites :is(.line, .head) { grid-template: auto / minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1fr) 128px; }
+  .sites .pill { align-self: center; justify-self: end; }
   .mode { grid-template-columns: 340px minmax(0, 1fr); align-items: center; gap: 16px; }
   .asking { grid-template-columns: 220px 260px auto; justify-content: start; align-items: end; }
   .past :is(.line, .head) { grid-template: auto / minmax(0, 1fr) 150px 90px; }
