@@ -10,6 +10,7 @@ import { t } from "./lang";
 import { Problem, TENANT, useWork } from "./parts";
 import { GiveSheet } from "./proxy";
 import { send } from "./server";
+import { replace } from "./way";
 
 interface Step {
   title: string;
@@ -38,7 +39,7 @@ export function Diagnose({ search }: { search: string }) {
     const next = new URLSearchParams({ code: String(form.get("code")).trim().toLowerCase() });
     const address = String(form.get("ip")).trim();
     if (address) next.set("ip", address);
-    window.location.replace(`#/diagnose?${next}`);
+    replace(`#/diagnose?${next}`);
     reload();
   };
   const actions = {

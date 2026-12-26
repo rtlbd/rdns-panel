@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useEach, type Answer, type ServerStatus, type Tenant as Row, type TenantDetails, type TenantStatus } from "./api";
 import { Differences, everywhere, everyServer, onAll, only, orGone, Unseen, type Difference } from "./both";
 import { ago, count, duration, plural } from "./format";
@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { t } from "./lang";
 import { Go, Problem, say, Sheet, Tabs, TENANT, useWork } from "./parts";
 import { nameOf, send, type Server } from "./server";
+import { replace, useKept } from "./way";
 
 const STATUSES: [TenantStatus | "", string][] = [["", t("সব", "All")], ...(Object.entries(TENANT) as [TenantStatus, string][])];
 
@@ -49,14 +50,13 @@ export function Tenants({ search }: { search: string }) {
   const { all: answers, here, isReady, reload } = useEach<{ tenants: Row[] }>("tenants", 10);
   const servers = useEach<ServerStatus>("status", 60);
   const places = servers.all.find(({ data }) => data?.device_lock)?.data?.device_lock?.devices ?? null;
-  const [text, setText] = useState("");
-  const [status, setStatus] = useState<TenantStatus | "">("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [text, setText] = useKept("text", "");
+  const [status, setStatus] = useKept<TenantStatus | "">("status", "");
   const asked = new URLSearchParams(search).get("code");
-  useEffect(() => setOpen(asked), [asked]);
+  const [open, setOpen] = useKept("open", asked);
   const close = () => {
     setOpen(null);
-    if (asked) window.location.replace("#/tenants");
+    if (asked) replace("#/tenants");
   };
   const work = useWork();
   if (isReady && here.length === 0) return <><div className="top"><h1>{t("Tenant", "Tenants")}</h1></div><p className="empty">{t("সার্ভারের কনফিগে [tenants] নেই।", "The configuration of the server has no [tenants].")}</p></>;
@@ -106,7 +106,7 @@ export function Tenants({ search }: { search: string }) {
       )}
       {found.length > 200 && <p className="note">{t(<>আরও {count(found.length - 200)}টা আছে, কোড লিখে খুঁজুন</>, <>{count(found.length - 200)} more, type a code to find them</>)}</p>}
       {data && found.length === 0 && <p className="empty">{t("এমন কোনো tenant নেই।", "No such tenant.")}</p>}
-      {open && <Tenant code={open} places={places} onClose={close} onChange={reload} />}
+      {open && <Tenant key={open} code={open} isPlace={open === asked} places={places} onClose={close} onChange={reload} />}
     </>
   );
 }
@@ -118,7 +118,7 @@ const Places = ({ used, all }: { used: number; all: number | null }) => (
   </span>
 );
 
-function Tenant(props: { code: string; places: number | null; onClose: () => void; onChange: () => void }) {
+function Tenant(props: { code: string; isPlace: boolean; places: number | null; onClose: () => void; onChange: () => void }) {
   const { code, places } = props;
   const { all, here, reload } = useEach<TenantDetails>(`tenants/${code}`, 5);
   const known = first(here, ({ devices }) => devices !== null);
@@ -143,7 +143,7 @@ function Tenant(props: { code: string; places: number | null; onClose: () => voi
   const devices = data?.devices ?? [];
   const connections = data?.connections ?? [];
   return (
-    <Sheet over="Tenant code" title={code} onClose={props.onClose}>
+    <Sheet over="Tenant code" title={code} isPlace={props.isPlace} onClose={props.onClose}>
       <Problem error={work.error ?? (known.length === 0 ? (all.find(({ error }) => error)?.error ?? null) : null)} />
       {data && (
         <>

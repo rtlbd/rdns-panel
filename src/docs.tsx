@@ -7,6 +7,7 @@ import { t } from "./lang";
 import { Problem, say, Sheet, Tabs, Text, useWork } from "./parts";
 import { API, curl, fill, PARTS, withQuery, type Request } from "./reference";
 import { allServers, ApiError, nameOf, send, useServer } from "./server";
+import { useKept } from "./way";
 
 /** `code` in a text */
 const Rich = ({ children }: { children: string }) =>
@@ -29,8 +30,8 @@ function Code({ children, label }: { children: string; label: string }) {
 const has = (text: string, ...all: string[]) => all.join(" ").toLowerCase().includes(text);
 
 export function Docs({ search }: { search: string }) {
-  const [tab, setTab] = useState<"guide" | "api">(new URLSearchParams(search).has("api") ? "api" : "guide");
-  const [text, setText] = useState("");
+  const [tab, setTab] = useKept<"guide" | "api">("tab", new URLSearchParams(search).has("api") ? "api" : "guide");
+  const [text, setText] = useKept("text", "");
   const [open, setOpen] = useState<Request | null>(null);
   const wanted = text.trim().toLowerCase();
   const topics = GUIDE.map(([group, all]) => [group, all.filter((one) => has(wanted, group, one.title, ...one.steps, one.code ?? ""))] as const).filter(([, all]) => all.length > 0);
@@ -75,10 +76,12 @@ export function Docs({ search }: { search: string }) {
 /** Long paths break after a slash. */
 const Path = ({ children }: { children: string }) => children.split("/").map((part, index) => <Fragment key={index}>{index > 0 && <>/<wbr /></>}{part}</Fragment>);
 
-function Explained({ topic, isOpen }: { topic: Topic; isOpen: boolean }) {
+function Explained({ topic, isOpen: isOnly }: { topic: Topic; isOpen: boolean }) {
+  const [wasOpen, setOpen] = useKept(`topic ${topic.id}`, false);
+  const isOpen = isOnly || wasOpen;
   const { icon, title, steps, code, page, more } = topic;
   return (
-    <details className="topic" open={isOpen}>
+    <details className="topic" open={isOpen} onToggle={(event) => event.currentTarget.open !== isOpen && setOpen(event.currentTarget.open)}>
       <summary className="row"><Text icon={icon} title={title} note="" /><Icon name="down" /></summary>
       <div className="stack">
         <ol className="told">{steps.map((step) => <li key={step}>{step}</li>)}</ol>

@@ -5,12 +5,13 @@ import { Icon } from "./icons";
 import { t } from "./lang";
 import { Name, Pill, Problem, say, Sheet, STATUS, Tabs, useWork } from "./parts";
 import { send } from "./server";
+import { replace, useKept } from "./way";
 
 const RESULTS: [Status | "", string][] = [["", t("সব", "All")], ...(Object.entries(STATUS) as [Status, string][])];
 
 export function Queries({ search }: { search: string }) {
   const filter = new URLSearchParams(search);
-  const [isLive, setLive] = useState(true);
+  const [isLive, setLive] = useKept("live", true);
   const { queries, error, lost, more } = useQueries(search, isLive);
   const change = (values: Record<string, string>) => {
     const changed = new URLSearchParams(search);
@@ -18,7 +19,7 @@ export function Queries({ search }: { search: string }) {
       if (value) changed.set(name, value);
       else changed.delete(name);
     }
-    window.location.replace(`#/queries?${changed}`);
+    replace(`#/queries?${changed}`);
   };
   const status = (filter.get("status") ?? "") as Status | "";
   const text = filter.get("client") ?? filter.get("name") ?? "";
@@ -55,7 +56,7 @@ export function Queries({ search }: { search: string }) {
 }
 
 export function QueryTable({ queries }: { queries: Query[] }) {
-  const [open, setOpen] = useState<Query | null>(null);
+  const [open, setOpen] = useKept<Query | null>("query", null);
   return (
     <>
       <div className="panel table queries">
@@ -168,8 +169,8 @@ function Details({ query, onClose }: { query: Query; onClose: () => void }) {
       )}
       <div className="foot">
         <div className="acts">
-          <a className="btn" href={`#/queries?name=${encodeURIComponent(query.name)}`} onClick={onClose}>{t("এই নামের সব", "All of this name")}</a>
-          <a className="btn" href={`#/client?ip=${encodeURIComponent(query.client)}`} onClick={onClose}>{t("এই client", "This client")}</a>
+          <a className="btn" href={`#/queries?name=${encodeURIComponent(query.name)}`}>{t("এই নামের সব", "All of this name")}</a>
+          <a className="btn" href={`#/client?ip=${encodeURIComponent(query.client)}`}>{t("এই client", "This client")}</a>
         </div>
         <Decide query={query} onDone={onClose} />
       </div>

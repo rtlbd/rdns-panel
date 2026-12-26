@@ -1,8 +1,8 @@
-import { useState } from "react";
 import type { Row, Stats } from "./api";
 import { count, ms, share, short } from "./format";
 import { t } from "./lang";
 import { STATUS } from "./parts";
+import { useKept } from "./way";
 
 type Table = keyof Stats["top"] | "status";
 /** What each value is a part of, and the page about it, up to the value. */
@@ -18,8 +18,8 @@ function rowsOf(table: Table, { total, top }: Stats): Row[] {
 
 /** Where most of the queries are, by one thing at a time. */
 export function Top({ stats, tables }: { stats: Stats; tables: Tables }) {
-  const [chosen, setChosen] = useState(0);
-  const [isOpen, setOpen] = useState(false);
+  const [chosen, setChosen] = useKept(`${tables[0]![0]} table`, 0);
+  const [isOpen, setOpen] = useKept(`${tables[0]![0]} open`, false);
   const [table, , whole = "queries", page] = tables[chosen]!;
   const rows = rowsOf(table, stats);
   const most = Math.max(1, ...rows.map((row) => row.count));

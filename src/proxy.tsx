@@ -9,6 +9,7 @@ import { t } from "./lang";
 import { Choice, Problem, say, Sheet, Tabs, useWork } from "./parts";
 import { end, give, VERDICT } from "./passes";
 import { send } from "./server";
+import { useKept } from "./way";
 
 const MODES = [["off", t("বন্ধ", "Off")], ["log", t("শুধু দেখা", "Only watch")], ["enforce", t("আটকানো", "Enforce")]] as const;
 const MEANS: Record<Mode, string> = {
@@ -24,8 +25,8 @@ type Tab = "refused" | "passes" | "guests";
 
 export function Proxy() {
   const { data, error, isMissing, reload } = useData<Passes>("passes", 10);
-  const [tab, setTab] = useState<Tab>("refused");
-  const [text, setText] = useState("");
+  const [tab, setTab] = useKept<Tab>("tab", "refused");
+  const [text, setText] = useKept("text", "");
   const [giving, setGiving] = useState<string | null>(null);
   const [asking, setAsking] = useState<Mode | null>(null);
   const work = useWork();

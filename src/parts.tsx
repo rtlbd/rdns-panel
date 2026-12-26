@@ -4,6 +4,7 @@ import { count } from "./format";
 import { Icon, type IconName } from "./icons";
 import { t } from "./lang";
 import { message } from "./server";
+import { useSheet } from "./way";
 
 export const STATUS: Record<Status, string> = {
   allowed: t("চলেছে", "Allowed"),
@@ -88,17 +89,16 @@ export function Go(props: {
 }
 
 /** Comes up from below on phones, and from the side elsewhere. */
-export function Sheet(props: { over?: string; title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet(props: { over?: string; title: string; isPlace?: boolean; onClose: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!dialog.current!.open) dialog.current!.showModal();
-  }, []);
+  useSheet(dialog, props.isPlace);
   const close = () => dialog.current!.close();
   return (
     <dialog
       ref={dialog}
       aria-label={props.title}
-      onClose={props.onClose}
+      // Not that of a sheet above it
+      onClose={(event) => event.target === dialog.current && props.onClose()}
       onClick={(event) => event.target === dialog.current && close()}
     >
       <div className="sheet">

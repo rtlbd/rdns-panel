@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useData, type ServerStatus, type Stats, type Upstream } from "./api";
 import { count, day, ms, plural, share, short } from "./format";
 import type { IconName } from "./icons";
@@ -9,6 +8,7 @@ import { switchTo } from "./server";
 import { Ranges, useHours } from "./ranges";
 import { Top, type Tables } from "./top";
 import { Traffic, type Metric } from "./traffic";
+import { go, useKept } from "./way";
 
 /** A server that isn't shown, and what is wrong with it */
 interface Other {
@@ -20,7 +20,7 @@ interface Other {
 
 export function Dashboard({ server, others }: { server: ServerStatus | null; others: Other[] }) {
   const [hours, setHours] = useHours();
-  const [metric, setMetric] = useState<Metric>("queries");
+  const [metric, setMetric] = useKept<Metric>("metric", "queries");
   const { data: stats, error, isStale } = useData<Stats>(`stats?hours=${hours}&top=10`, hours > 24 ? 60 : 10);
   const { data: upstreams } = useData<{ upstreams: Upstream[] }>("upstreams", 30);
   // The server keeps 30 days.
@@ -28,7 +28,7 @@ export function Dashboard({ server, others }: { server: ServerStatus | null; oth
   const before = stats && twice.data && !isStale && !twice.isStale ? compare(stats, twice.data) : null;
   const total = stats?.total;
   const look = ({ url, alerts }: Other) => {
-    window.location.hash = alerts > 0 ? "#/alerts" : "#/";
+    go(alerts > 0 ? "#/alerts" : "#/");
     switchTo(url);
   };
   const problems = [

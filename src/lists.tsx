@@ -6,6 +6,7 @@ import { Icon } from "./icons";
 import { t } from "./lang";
 import { Choice, Go, Problem, Sheet, Tabs, useWork } from "./parts";
 import { allServers, ApiError, nameOf, send, type Server } from "./server";
+import { replace, useKept } from "./way";
 
 type Kind = "bd" | "block" | "allow";
 
@@ -121,23 +122,22 @@ const FORMATS = [["adblock", "Adblock"], ["hosts", "Hosts"], ["domain", "Domain"
 const size = (list: List) => list.rules ?? list.names ?? null;
 
 export function Lists({ search }: { search: string }) {
-  const [chosen, setKind] = useState<Kind | null>(null);
+  const [chosen, setKind] = useKept<Kind | null>("kind", null);
   const bd = useEach<{ routes: string[] }>("bd", 60);
   // Servers without Bangladeshi names start with the next one.
   const kind = chosen ?? (bd.isReady && bd.here.length === 0 ? "block" : "bd");
   const at = kind === "bd" ? "bd/" : "";
   const lists = useEach<{ lists: List[] }>(`${at}lists`, 15);
   const names = useEach<{ names: Name[] }>(`${at}names`, 15);
-  const [open, setOpen] = useState<string | null>(null);
-  const [openName, setOpenName] = useState<string | null>(null);
+  const [open, setOpen] = useKept<string | null>("open", null);
+  const [openName, setOpenName] = useKept<string | null>("name", null);
   const [isAdding, setAdding] = useState(false);
   /** Empty if it isn't known yet */
-  const [checking, setChecking] = useState<string | null>(null);
   const asked = new URLSearchParams(search).get("check");
-  useEffect(() => setChecking(asked), [asked]);
+  const [checking, setChecking] = useKept("checking", asked);
   const endCheck = () => {
     setChecking(null);
-    if (asked) window.location.replace("#/lists");
+    if (asked) replace("#/lists");
   };
   const work = useWork();
   const reload = () => (lists.reload(), names.reload());
@@ -220,7 +220,7 @@ export function Lists({ search }: { search: string }) {
           )}
         </section>
       </div>
-      {checking !== null && <Check key={checking} asked={checking} onClose={endCheck} />}
+      {checking !== null && <Check key={checking} asked={checking} isPlace={checking === asked} onClose={endCheck} />}
       {current && <Details key={current.key} at={at} list={current} routes={routes} onClose={() => setOpen(null)} onChange={reload} />}
       {currentName && <NameDetails at={at} one={currentName} servers={servers} routes={routes} onClose={() => setOpenName(null)} onChange={reload} />}
       {isAdding && <Add kind={kind} servers={servers} routes={routes} onClose={() => setAdding(false)} onChange={reload} />}
@@ -397,7 +397,8 @@ function Add({ kind, servers, routes, onClose, onChange }: { kind: Kind; servers
 }
 
 /** What happens to a name, for tenants with and without a subscription. */
-function Check({ asked, onClose }: { asked: string; onClose: () => void }) {
+function Check({ asked: first, isPlace, onClose }: { asked: string; isPlace: boolean; onClose: () => void }) {
+  const [asked, setAsked] = useKept("asked", first);
   const [found, setFound] = useState<{ server: Server; checked: Checked }[]>([]);
   const { error, isBusy, run } = useWork();
   const check = (name: string) => {
@@ -417,7 +418,9 @@ function Check({ asked, onClose }: { asked: string; onClose: () => void }) {
   }, [asked]);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    check(String(new FormData(event.currentTarget).get("name")));
+    const name = String(new FormData(event.currentTarget).get("name"));
+    if (name === asked) check(name);
+    else setAsked(name);
   };
   const verdict = (text: string, works: boolean) => (
     <div className={works ? "yes" : "no"}><small>{text}</small><b>{works ? t("চলে", "Works") : t("চলে না", "Doesn't work")}</b></div>
@@ -426,7 +429,7 @@ function Check({ asked, onClose }: { asked: string; onClose: () => void }) {
   const isBd = found.some(({ checked }) => checked.bd);
   const siteRoute = found.find(({ checked }) => checked.site_route)?.checked.site_route;
   return (
-    <Sheet title={t("নাম যাচাই", "Check a name")} onClose={onClose}>
+    <Sheet title={t("নাম যাচাই", "Check a name")} isPlace={isPlace} onClose={() => (setAsked(first), onClose())}>
       <form className="ask" onSubmit={submit}>
         <input className="f" name="name" defaultValue={asked} required aria-label={t("যে নাম যাচাই করবেন", "The name to check")} placeholder="app.mybank.example" autoComplete="off" autoCapitalize="off" inputMode="url" spellCheck={false} />
         <button className="btn go" disabled={isBusy}>{t("দেখুন", "Check")}</button>
@@ -443,7 +446,7 @@ function Check({ asked, onClose }: { asked: string; onClose: () => void }) {
             {found.length === 1 ? <small className="soft">{why(found[0].checked)}</small> : (
               <dl className="kv">{found.map(({ server, checked }) => <div key={server.url}><dt>{nameOf(server.url)}</dt><dd>{why(checked)}</dd></div>)}</dl>
             )}
-            {siteRoute && <ul className="rows below"><li><Go icon="fork" title={t(`${siteRoute}-এর নিজের পথ আছে`, `${siteRoute} has its own route`)} note={t("কোন সার্ভার দিয়ে যাচ্ছে দেখুন", "See which server it goes through")} onClick={() => void (window.location.hash = `#/routes?name=${encodeURIComponent(siteRoute)}`)} /></li></ul>}
+            {siteRoute && <ul className="rows below"><li><Go icon="fork" title={t(`${siteRoute}-এর নিজের পথ আছে`, `${siteRoute} has its own route`)} note={t("কোন সার্ভার দিয়ে যাচ্ছে দেখুন", "See which server it goes through")} href={`#/routes?name=${encodeURIComponent(siteRoute)}`} /></li></ul>}
           </>
         )}
       </div>

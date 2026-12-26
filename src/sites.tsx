@@ -1,6 +1,6 @@
 // Through which server each name goes, and which one takes over when that doesn't work.
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useEach } from "./api";
 import { everywhere, orGone, Unseen } from "./both";
 import { ago, count, ms, plural } from "./format";
@@ -9,6 +9,7 @@ import { t } from "./lang";
 import { Choice, Name, Problem, say, Sheet, Tabs, useWork } from "./parts";
 import { canUndo, currentOf, deadOf, DIRECT, isWrong, KIND, MOST_SERVERS, partsOf, STATE, stateOf, whyDown, writeServer, type Kind, type Route, type RouteServer } from "./routes";
 import { nameOf, send, useServer, type Server } from "./server";
+import { replace, useKept } from "./way";
 
 const PILL = { ok: "ok", backup: "inactive", down: "error", waiting: "", unused: "inactive" };
 const KINDS = [["plain", "SNI proxy"], ["socks", "SOCKS5"], ["http", "HTTP"], ["site", t("সরাসরি", "Direct")]] as const;
@@ -19,14 +20,13 @@ const texts = (route: Route) => route.servers.map(({ server }) => server);
 export function Sites({ search }: { search: string }) {
   const { url } = useServer();
   const { here, isReady, reload } = useEach<{ routes: Route[] }>("site-routes", 10);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [tab, setTab] = useState<"all" | "wrong">("all");
-  const [text, setText] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [chosen, setChosen] = useKept<string | null>("at", null);
+  const [tab, setTab] = useKept<"all" | "wrong">("tab", "all");
+  const [text, setText] = useKept("text", "");
+  const asked = new URLSearchParams(search).get("name");
+  const [open, setOpen] = useKept("open", asked);
   const [editing, setEditing] = useState<Route | "new" | null>(null);
   const work = useWork();
-  const asked = new URLSearchParams(search).get("name");
-  useEffect(() => setOpen(asked), [asked]);
   // Only an SNI proxy has them, whichever server is shown elsewhere.
   const known = here.filter(({ data }) => data);
   const at = known.find(({ server }) => server.url === chosen) ?? known.find(({ server }) => server.url === url) ?? known[0];
@@ -51,7 +51,7 @@ export function Sites({ search }: { search: string }) {
   };
   const close = () => {
     setOpen(null);
-    if (asked) window.location.replace("#/routes");
+    if (asked) replace("#/routes");
   };
   return (
     <>
@@ -79,7 +79,7 @@ export function Sites({ search }: { search: string }) {
           )}
         </>
       )}
-      {current && !editing && <Details key={current.name} route={current} all={routes} at={server} onClose={close} onEdit={() => setEditing(current)} onChange={reload} />}
+      {current && !editing && <Details key={current.name} isPlace={open === asked} route={current} all={routes} at={server} onClose={close} onEdit={() => setEditing(current)} onChange={reload} />}
       {editing && (
         <Edit
           route={editing === "new" ? null : editing}
@@ -134,7 +134,7 @@ const health = ({ server, up, ms: time, error, checked_at }: RouteServer) =>
     : up ? `, ${ms(time)}`
       : server === DIRECT || !checked_at ? "" : t(", এখনো জানা নেই", ", not known yet");
 
-function Details({ route, all, at, onClose, onEdit, onChange }: { route: Route; all: Route[]; at: Server; onClose: () => void; onEdit: () => void; onChange: () => void }) {
+function Details({ route, all, at, isPlace, onClose, onEdit, onChange }: { route: Route; all: Route[]; at: Server; isPlace: boolean; onClose: () => void; onEdit: () => void; onChange: () => void }) {
   const { error, isBusy, run } = useWork();
   const [isSure, setSure] = useState(false);
   const { name, servers, note, since, listed } = route;
@@ -162,7 +162,7 @@ function Details({ route, all, at, onClose, onEdit, onChange }: { route: Route; 
     onChange,
   }).then(onClose));
   return (
-    <Sheet over={t("ডোমেইনের পথ", "Domain routes")} title={name} onClose={onClose}>
+    <Sheet over={t("ডোমেইনের পথ", "Domain routes")} title={name} isPlace={isPlace} onClose={onClose}>
       <span className={`pill ${PILL[state]}`}>{state === "backup" ? t(`${count(servers.findIndex(({ current }) => current) + 1)} নম্বর সার্ভারে চলছে`, `Runs on server number ${count(servers.findIndex(({ current }) => current) + 1)}`) : STATE[state]}</span>
       {note && <p className="why">{note}</p>}
       {!listed && (

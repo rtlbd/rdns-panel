@@ -24,6 +24,9 @@ routedns-rs itself, and the browser talks to
 | Account | Password, codes of an app (2FA), passkeys, and signing out other devices |
 | Guide and API | How to do the usual things, and every request of the API with an example. They can be tried there |
 
+Each page is as it was left when somebody comes back to it, and the back button of a
+phone closes a sheet before it leaves the page. All of that is in `src/way.ts`.
+
 It is in Bengali and English, for day and night. Texts are next to each other in the
 code: `t("বাংলা", "English")`.
 

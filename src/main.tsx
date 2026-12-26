@@ -1,5 +1,5 @@
 import "@fontsource-variable/anek-bangla";
-import { StrictMode, useEffect, useState, useSyncExternalStore } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Account } from "./account";
 import { Alerts } from "./alerts";
@@ -7,6 +7,7 @@ import { useEach, type Alerts as AlertsData, type ServerStatus } from "./api";
 import { Bans } from "./bans";
 import { forgetHalf, HalfDone } from "./both";
 import { Client } from "./client";
+import { Crash } from "./crash";
 import { Dashboard } from "./dashboard";
 import { Diagnose } from "./diagnose";
 import { Docs } from "./docs";
@@ -27,6 +28,7 @@ import "./style.css";
 import { Switch, trouble as troubleOf } from "./switch";
 import { System } from "./system";
 import { Tenants } from "./tenants";
+import { go, start, up, useHere, useScroll, type Place } from "./way";
 
 const GROUPS = [
   [t("দেখুন", "Watch"), [["", "home", t("ড্যাশবোর্ড", "Dashboard")], ["queries", "list", t("Query", "Queries")], ["alerts", "bell", t("Alert", "Alerts")]]],
@@ -63,12 +65,24 @@ const WORDS: Record<string, string> = {
 };
 const PAGES = GROUPS.flatMap(([, pages]) => pages.map(([path, icon, name]) => [path, icon, name, WORDS[path] ?? ""] as const));
 
-function useHash(): string {
-  const subscribe = (changed: () => void) => {
-    window.addEventListener("hashchange", changed);
-    return () => window.removeEventListener("hashchange", changed);
-  };
-  return useSyncExternalStore(subscribe, () => window.location.hash);
+const partsOf = (hash: string) => hash.replace(/^#\/?/, "").split("?", 2) as [string, string?];
+
+/** What a page is called, or what it is about */
+function titleOf(hash: string): string | null {
+  const [page, search] = partsOf(hash);
+  const about = new URLSearchParams(search);
+  if (page === "menu") return t("মেনু", "Menu");
+  if (page === "client") return about.get("ip");
+  return (page === "tenants" && about.get("code")) || (PAGES.find(([path]) => path === page)?.[2] ?? null);
+}
+
+/** Where the way back goes, if there is one. The first pages have none if they were chosen below. */
+function backFrom({ hash, from, isChosen }: Place): { title: string; onClick: () => void } | null {
+  const [page] = partsOf(hash);
+  const above = page === "menu" ? "#/" : page === "client" ? "#/queries" : note(page) ? "#/menu" : null;
+  if (from !== undefined && (!isChosen || page === "menu")) return { title: titleOf(from) ?? t("পেছনে", "Back"), onClick: () => window.history.back() };
+  if (above === null) return null;
+  return { title: titleOf(above)!, onClick: () => (from === undefined ? up(above) : go(above)) };
 }
 
 function App() {
@@ -82,7 +96,14 @@ function App() {
 }
 
 function Panel({ address }: { address: string }) {
-  const [page = "", search = ""] = useHash().replace(/^#\/?/, "").split("?", 2);
+  const here = useHere();
+  const [page, search = ""] = partsOf(here.hash);
+  const back = backFrom(here);
+  const title = titleOf(here.hash);
+  useScroll();
+  useEffect(() => {
+    document.title = title ? `${title}, rdns-panel` : "rdns-panel";
+  }, [title]);
   const states = useEach<ServerStatus>("status", 30);
   const warnings = useEach<AlertsData>("alerts", 30);
   const known = { status: states.all, alerts: warnings.all };
@@ -101,9 +122,6 @@ function Panel({ address }: { address: string }) {
   const [isFinding, setFinding] = useState(false);
   const ip = page === "client" ? new URLSearchParams(search).get("ip") : null;
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [page, ip]);
-  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const isTyping = (event.target as Element).matches("input, select");
       if (!(event.key === "k" && (event.ctrlKey || event.metaKey)) && (event.key !== "/" || isTyping)) return;
@@ -117,8 +135,9 @@ function Panel({ address }: { address: string }) {
   const current = (path: string) => (path === (ip ? "queries" : page) ? "page" : undefined);
   return (
     <div className="app">
-      <header>
+      <header className={back ? "deep" : ""}>
         <a className="logo" href="#/">rdns-panel</a>
+        {back && <Back {...back} />}
         <button className="host" aria-haspopup="dialog" aria-label={t(`সার্ভার ${name}, ${error ? "সাড়া নেই" : "চালু"}। বদলান`, `Server ${name}, ${error ? "no answer" : "running"}. Change it`)} onClick={() => setSwitching(true)}>
           <i className={error ? "dot bad" : "dot"} /><span>{name}</span><Icon name="down" />
           {others.length > 0 && <b className="badge" aria-label={t("অন্য সার্ভারে সমস্যা", "Problems on other servers")}>!</b>}
@@ -127,6 +146,9 @@ function Panel({ address }: { address: string }) {
         <QuickLook />
       </header>
       <main>
+        {/* Wider screens have all pages at the side. */}
+        {back && (!here.isChosen || page === "client") && here.from !== undefined && <Back {...back} />}
+        <Crash key={here.id}>
         {page === "menu" ? (
           <Menu trouble={trouble} />
         ) : page === "queries" ? (
@@ -148,16 +170,19 @@ function Panel({ address }: { address: string }) {
         ) : page === "lists" ? (
           <Lists search={search} />
         ) : page === "docs" ? (
-          <Docs key={search} search={search} />
+          <Docs search={search} />
         ) : page === "account" ? (
           <Account />
         ) : page === "system" ? (
           <System />
         ) : page === "servers" ? (
           <Servers server={server} address={address} known={known} />
-        ) : (
+        ) : page === "" ? (
           <Dashboard server={server} others={others} />
+        ) : (
+          <Missing />
         )}
+        </Crash>
       </main>
       <nav aria-label={t("পাতা", "Pages")}>
         {GROUPS.map(([title, pages]) => (
@@ -177,6 +202,18 @@ function Panel({ address }: { address: string }) {
     </div>
   );
 }
+
+const Back = ({ title, onClick }: { title: string; onClick: () => void }) => (
+  <button className="back" aria-label={t(`${title}-এ ফিরে যান`, `Back to ${title}`)} onClick={onClick}><Icon name="back" /><span>{title}</span></button>
+);
+
+const Missing = () => (
+  <>
+    <div className="top"><h1>{t("এই ঠিকানায় কোনো পাতা নেই", "There is no page at this address")}</h1></div>
+    <p className="empty">{t("লিংকটা পুরনো বা ভুল হতে পারে।", "The link may be old or wrong.")}</p>
+    <p className="ways"><a className="btn go" href="#/">{t("ড্যাশবোর্ড", "Dashboard")}</a><a className="btn" href="#/menu">{t("মেনু", "Menu")}</a></p>
+  </>
+);
 
 /** How many alerts there are at the moment */
 const Badge = ({ count }: { count: number }) => count > 0 && <span className="badge" aria-label={t(`${count}টা alert চলছে`, `${plural(count, "alert", "alerts")} now`)}>{count}</span>;
@@ -198,4 +235,5 @@ const Menu = ({ trouble }: { trouble: number }) => (
   </>
 );
 
+start();
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

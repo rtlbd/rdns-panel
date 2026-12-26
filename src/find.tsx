@@ -1,11 +1,12 @@
 // One field to get to a name, an address, a tenant or a page.
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { useData, type Ban, type Stats, type Tenant } from "./api";
 import { count, isAddress, plural } from "./format";
 import { Icon, type IconName } from "./icons";
 import { t } from "./lang";
 import { Go, TENANT } from "./parts";
+import { useSheet } from "./way";
 
 interface Found {
   href: string;
@@ -22,9 +23,7 @@ export function Find({ pages, onClose }: { pages: Page[]; onClose: () => void })
   const { data: stats } = useData<Stats>("stats?hours=24&top=100", 300);
   const { data: tenants } = useData<{ tenants: Tenant[] }>("tenants", 300);
   const { data: bans } = useData<{ bans: Ban[] }>("bans", 300);
-  useEffect(() => {
-    if (!dialog.current!.open) dialog.current!.showModal();
-  }, []);
+  useSheet(dialog);
   const wanted = text.trim().toLowerCase();
   const found = wanted ? search(wanted, pages, stats, tenants?.tenants ?? [], bans?.bans ?? []) : [];
   const links = () => [...dialog.current!.querySelectorAll("a")];
